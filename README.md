@@ -68,6 +68,8 @@ Start with **[docs/README.md](docs/README.md)** — it tells you which file to r
 | [docs/SQL_QUERIES.md](docs/SQL_QUERIES.md) | the 14 advanced queries: features, code, page; ready to run: [backend/database/queries.sql](backend/database/queries.sql) |
 | [docs/FRONTEND.md](docs/FRONTEND.md) | page assembly, script load order, JavaScript and CSS conventions, how to add a page |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | settings, environment variables, constants, web server rules, logging |
+| [docs/FEATURES_RU.md](docs/FEATURES_RU.md) | что есть в проекте: функционал фронтенда и бэкенда (на русском) |
+| [docs/DEPLOY_GUIDE_RU.md](docs/DEPLOY_GUIDE_RU.md) | пошаговый гайд деплоя: Render + Vercel (на русском) |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | local, Docker, and deploying the frontend (Vercel) and the backend (Render) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | error messages and their fixes |
 | [docs/SECURITY.md](docs/SECURITY.md) | each security measure, its code and its test |
