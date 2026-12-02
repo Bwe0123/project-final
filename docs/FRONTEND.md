@@ -1,49 +1,47 @@
-# Руководство по фронтенду
+# Фронтенд: как устроен сайт
 
-Обычные HTML, CSS и JavaScript — без сборки, без фреймворков, без `npm`. Открыли файл, изменили, перезагрузили.
-Всё лежит в `frontend/` и деплоится на **Vercel** как статические файлы; все данные приходят из PHP API
-(`backend/`) через `fetch("/api/...")`, который Vercel пересылает на Render (`frontend/vercel.json`).
+Это обычные HTML, CSS и JavaScript. Без сборки, без фреймворков, без `npm`: изменил файл, перезагрузил страницу.
+Всё лежит в `frontend/` и работает на **Vercel**. Данные страницы берут из PHP API через `fetch("/api/...")`.
+Vercel пересылает такие запросы на Render (`frontend/vercel.json`).
 
-## 1. Как собирается страница
+## 1. Из чего состоит страница
 
-Каждая страница — статический файл `.html` с одним и тем же скелетом:
+Каждая страница — это файл `.html` с одним скелетом:
 
-1. `<head>`: заголовок, описание, шрифты, три общих файла стилей и собственный файл стилей страницы.
-2. `<body data-nav="adventures">` — `data-nav` называет активный пункт меню (`home`, `adventures`, `recommend`,
-   `about`, `profile`, `admin` или пусто).
-3. `<header class="site-header" id="site-header"></header>` — заполняется в `js/components/layout.js`: сначала меню для
-   гостя (чтобы страница не прыгала), затем, когда `GET /api/me` ответит, — меню для пользователя или администратора.
-4. `<main id="main">…</main>` — содержимое страницы. У страниц с данными пустые контейнеры, которые заполняет скрипт страницы.
-   У страниц только для вошедших пользователей `<main id="main" hidden>`; `requirePageUser()` / `requirePageAdmin()` показывают его.
-5. `<footer class="site-footer" id="site-footer"></footer>` — заполняется в `layout.js`.
-6. Теги `<script>`: **сначала общие скрипты, потом скрипты самой страницы**.
+| Часть | Что это |
+|---|---|
+| `<head>` | заголовок, описание, шрифты, три общих файла стилей и стили этой страницы |
+| `<body data-nav="adventures">` | `data-nav` — какой пункт меню подсветить (`home`, `adventures`, `recommend`, `about`, `profile`, `admin` или пусто) |
+| `<header id="site-header">` | пустой; шапку рисует `js/components/layout.js` |
+| `<main id="main">` | содержимое. Данные в него кладёт скрипт страницы. На закрытых страницах `<main id="main" hidden>`, его показывает `requirePageUser()` или `requirePageAdmin()` |
+| `<footer id="site-footer">` | пустой; подвал рисует `layout.js` |
+| теги `<script>` | **сначала общие скрипты, потом скрипт самой страницы** |
 
-Все ссылки абсолютные от корня сайта (`/pages/details.html?id=5`, `/css/base.css`, `/images/…`), поэтому сайт
-нужно отдавать из корня его домена.
+Все ссылки пишутся от корня сайта: `/pages/details.html?id=5`, `/css/base.css`, `/images/...`.
 
 ## 2. JavaScript
 
-Скрипты — обычные файлы `<script>`, **не ES-модули**, поэтому у них одна общая глобальная область видимости и **порядок загрузки важен**.
+Скрипты — обычные `<script>`, **не модули**. У них одна общая область, поэтому **порядок подключения важен**.
 
-### Порядок загрузки (общие, на каждой странице)
+### Общие скрипты (на каждой странице, в таком порядке)
 
 | # | Файл | Что даёт |
 |---|---|---|
-| 1 | `js/data/constants.js` | `CATEGORIES`, `DIFFICULTY`, `GROUP_TYPES`, `TRIP_LENGTHS`, `MONTHS`, `BOOKING_STATUSES`, цены дополнительных услуг |
-| 2 | `js/core/utils.js` | `ROOT` (`"/"`), `formatPrice`, `formatDate`, `formatSeason`, `escapeHtml`, `imageSrc`, `getParam`, `resizePhoto` |
-| 3 | `js/core/api.js` | `api.*` (одна функция на эндпоинт), `ApiError`, `getCsrfToken()` |
-| 4 | `js/core/auth.js` | `getCurrentUser()`, `logOut()`, `getPageAfterLogin()`, `requirePageUser()`, `requirePageAdmin()`, `redirectIfLoggedIn()` |
-| 5 | `js/core/validation.js` | конструкторы правил (`required()`, `isEmail()`, …), `validateForm`, `enableLiveValidation`, `showServerError` |
+| 1 | `js/data/constants.js` | списки: `CATEGORIES`, `DIFFICULTY`, `GROUP_TYPES`, `MONTHS` и др., цены допов |
+| 2 | `js/core/utils.js` | `formatPrice`, `formatDate`, `formatSeason`, `escapeHtml`, `imageSrc`, `getParam`, `resizePhoto` |
+| 3 | `js/core/api.js` | объект `api` (по функции на каждый запрос), `ApiError`, токен CSRF |
+| 4 | `js/core/auth.js` | `getCurrentUser()`, `logOut()`, `requirePageUser()`, `requirePageAdmin()`, `redirectIfLoggedIn()` |
+| 5 | `js/core/validation.js` | проверка форм: `validateForm`, `enableLiveValidation`, `showServerError` |
 | 6–9 | `js/components/` | `avatar.js`, `toast.js`, `loader.js`, `adventure-card.js` |
-| 10 | `js/components/layout.js` | строит шапку и подвал, бургер-меню, кнопки «Log out» (последний из общих файлов: ему нужны `api`, `avatarHtml`, `getCurrentUser`) |
+| 10 | `js/components/layout.js` | шапка, подвал, бургер-меню, кнопка «Log out». Идёт последним, ему нужны все файлы выше |
 
-`js/components/page-error.js` (`showPageError(status, message)`, блок «не найдено» на всю страницу) подключается только на страницах,
-которые загружают одну запись по `?id=` (детали, бронирование, подтверждение). Единого общего списка нет: **каждый HTML-файл
-перечисляет свои скрипты**, поэтому при добавлении общего файла добавьте его на каждую страницу.
+Ещё есть `js/components/page-error.js` (`showPageError`, блок «не найдено» на всю страницу). Его подключают только страницы, которые открывают одну запись по `?id=` (детали, бронирование, подтверждение).
 
-### Скрипты страниц
+Общего списка скриптов нет: **каждый HTML-файл перечисляет свои**. Добавили общий файл — добавьте его на все страницы.
 
-| Страница | Файл | Стили (`css/pages/`) | Скрипты (после общих) |
+### Какие стили и скрипты у какой страницы
+
+| Страница | Файл | Стили (`css/pages/`) | Скрипты после общих |
 |---|---|---|---|
 | Главная | `index.html` | `home` | `services/recommendation`, `pages/home` |
 | Каталог | `pages/adventures.html` | `catalog` | `pages/adventures` |
@@ -52,88 +50,73 @@
 | Бронирование | `pages/booking.html` | `booking` | `components/page-error`, `pages/booking` |
 | Подтверждение | `pages/confirmation.html` | `booking` | `components/page-error`, `pages/confirmation` |
 | Профиль | `profile.html` | `profile` | `pages/profile` |
-| Админка | `admin.html` | `admin` | `pages/admin/{dashboard,users,adventures,bookings,messages,reports,admin}` (`admin.js` последним: он запускает все разделы) |
-| Вход / Регистрация / Забыли пароль | `login.html`, `register.html`, `forgot.html` | `auth` | `pages/login`, `pages/register`, `pages/forgot` |
+| Админка | `admin.html` | `admin` | `pages/admin/{dashboard,users,adventures,bookings,messages,reports,admin}` (`admin.js` последним: он запускает разделы) |
+| Вход, регистрация, «забыли пароль» | `login.html`, `register.html`, `forgot.html` | `auth` | `pages/login`, `pages/register`, `pages/forgot` |
 | Контакты | `pages/contact.html` | `info` | `pages/contact` |
-| О проекте, Конфиденциальность и условия | `pages/about.html`, `pages/legal.html` | `info` | — (статичный текст) |
-| Не найдено | `404.html` | `info` | — |
+| О проекте, условия | `pages/about.html`, `pages/legal.html` | `info` | нет (просто текст) |
+| Не найдено | `404.html` | `info` | нет |
 
 ### Правила, которым следует каждый скрипт страницы
 
-* **Структура:** константы → функции → запуск (`DOMContentLoaded` или сразу).
-* **Все запросы идут через `api`** (`js/core/api.js`). Перед первым запросом не-GET он получает токен CSRF через
-  `GET /api/csrf-token` и дальше добавляет его в заголовок `X-CSRF-Token`; сетевые сбои и неверные ответы он превращает в
-  `ApiError { message, status, field }` и использует `credentials: "same-origin"` (API работает на том же адресе, что и сайт).
-* **Страницы, требующие входа,** начинаются с `const user = await requirePageUser();` (или `requirePageAdmin()`): гость отправляется на
-  `/login.html?next=…`, а обычный пользователь, открывший админку, — на `/index.html?denied=1`. Вход и регистрация вызывают
-  `redirectIfLoggedIn()`. Сервер проверяет заново при каждом вызове API, так что это лишь экономит клик.
-* **Страницы строятся в JavaScript:** данные приходят из API, HTML собирается как шаблонная строка, и каждое значение проходит
-  через `escapeHtml()`. Если заголовок зависит от данных, задавайте `document.title`.
-* **Три состояния для каждого блока, загружающего данные:** загрузка → пусто → ошибка с «Try again» (`js/components/loader.js`:
-  `showLoading`, `showEmpty`, `showError` и парные `showTable*`).
-* **Формы:** задать правила → `enableLiveValidation(form, rules)` → при отправке `validateForm()` → отправить →
-  при `ApiError` вызвать `showServerError(form, alertBox, error)`, который показывает сообщение под полем, названным сервером.
-  Сервер повторяет каждую проверку, так что эти правила нужны только для скорости.
-* **Текст пользователя в HTML** проходит через `escapeHtml()` или `textContent`, никогда не сырой `innerHTML` (XSS).
-* **Дополнения каталога:** задержка 300 мс (debounce) в поле поиска; нумерация запросов, чтобы поздний ответ на старый поиск игнорировался;
-  фильтры дублируются в адресной строке (`?category=water&page=2`), чтобы отфильтрованным списком можно было поделиться.
-* **Делегирование событий** в таблицах: один обработчик на таблицу, кнопки несут атрибуты `data-*`.
-* **Фиксированные списки** (категории, сложность, месяцы) дублируются в `js/data/constants.js` и
-  `backend/app/Core/Labels.php`. Держите их синхронными; проверяет копия сервера.
+- **Порядок в файле:** константы → функции → запуск.
+- **Все запросы идут через `api`.** Перед первым запросом, который меняет данные, `api` сам берёт токен CSRF (`GET /api/csrf-token`) и добавляет его в заголовок `X-CSRF-Token`. Ошибки превращаются в `ApiError` с полями `message`, `status`, `field`.
+- **Закрытые страницы** начинаются с `const user = await requirePageUser();` (или `requirePageAdmin()`). Гостя отправит на `/login.html?next=…`, обычного пользователя из админки — на `/index.html?denied=1`. Вход и регистрация вызывают `redirectIfLoggedIn()`. Это только удобство, настоящую проверку делает сервер.
+- **Страница строится в JS:** данные приходят из API, HTML собирается строкой, каждое значение проходит через `escapeHtml()`. Если заголовок зависит от данных, ставьте `document.title`.
+- **Три состояния у каждого блока с данными:** загрузка → пусто → ошибка с кнопкой «Try again» (`showLoading`, `showEmpty`, `showError` из `loader.js`).
+- **Формы:** задать правила → `enableLiveValidation(form, rules)` → при отправке `validateForm()` → отправить → при `ApiError` вызвать `showServerError(form, alertBox, error)`. Сервер всё равно проверяет заново, клиентские правила нужны для скорости.
+- **Текст пользователя** вставляйте только через `escapeHtml()` или `textContent`. Никогда сырой `innerHTML` (иначе XSS).
+- **Каталог:** поиск ждёт 300 мс после ввода; поздний ответ на старый запрос игнорируется; фильтры дублируются в адресе (`?category=water&page=2`), чтобы ссылкой можно было поделиться.
+- **Таблицы:** один обработчик кликов на таблицу, кнопки несут атрибуты `data-*`.
+- **Фиксированные списки** (категории, сложность, месяцы) есть и в `js/data/constants.js`, и в `backend/app/Core/Labels.php`. Меняйте в обоих местах.
 
-### Где живёт логика
+### Где что лежит
 
-| Функция | Файл |
+| Что | Где |
 |---|---|
-| Подсчёт совпадения ([BUSINESS_RULES.md](BUSINESS_RULES.md)) | `js/services/recommendation.js` |
-| Цена бронирования и свободные места в реальном времени | `js/pages/booking.js` |
-| Разделы админки (`#dashboard`, `#users`, `#adventures`, `#bookings`, `#messages`, `#reports`, `#settings`) | `js/pages/admin/*.js`; переключатель — хеш в URL. Отчёты: `js/pages/admin/reports.js` ← `GET /api/admin/reports?from=&to=` |
-| Шапка, подвал, меню для гостя / пользователя / администратора | `js/components/layout.js` |
-| Загрузка фото (уменьшение в браузере перед отправкой) | `resizePhoto()` в `js/core/utils.js` |
+| Расчёт процента совпадения ([BUSINESS_RULES.md](BUSINESS_RULES.md)) | `js/services/recommendation.js` |
+| Цена брони и свободные места «на лету» | `js/pages/booking.js` |
+| Разделы админки | `js/pages/admin/*.js`; раздел выбирается по `#` в адресе. Отчёты: `reports.js` ← `GET /api/admin/reports?from=&to=` |
+| Шапка, подвал, меню по ролям | `js/components/layout.js` |
+| Уменьшение фото перед отправкой | `resizePhoto()` в `js/core/utils.js` |
 
 ## 3. CSS
 
-Порядок загрузки = порядок каскада:
+Файлы подключаются в таком порядке:
 
-| Файл | Что содержит |
+| Файл | Что в нём |
 |---|---|
-| `css/base.css` | CSS-переменные (цвета, `--radius`, `--shadow`, шрифты), сброс, типографика |
-| `css/layout.css` | контейнер, шапка и меню (бургер ниже 900 px), подвал, сетки |
-| `css/components.css` | кнопки, карточки, формы, значки, таблицы, панели, индикатор загрузки, пагинация, уведомления |
-| `css/pages/<page>.css` | стили только одной страницы |
+| `css/base.css` | переменные (цвета, `--radius`, `--shadow`, шрифты), сброс стилей, текст |
+| `css/layout.css` | контейнер, шапка и меню (бургер на узких экранах), подвал, сетки |
+| `css/components.css` | кнопки, карточки, формы, значки, таблицы, индикатор загрузки, пагинация, уведомления |
+| `css/pages/<страница>.css` | стили только одной страницы |
 
-Соглашения: цвета, радиус, тень и шрифты берутся из переменных в `base.css` (`--pine`, `--moss`, `--rust`, `--sand`, `--paper`, `--ink`, `--error`, `--success`, `--radius`, `--font-head`, …); используйте их вместо жёстко заданных значений.
-Точки адаптивности: **1080 px**, **900 px** (меню становится бургером; боковое меню админки становится прокручиваемой полосой),
-**640 px** (сетки сворачиваются в одну колонку; таблицы прокручиваются внутри `.table-wrap`).
-Шрифты: Bitter (заголовки) и Source Sans 3 (текст) из Google Fonts.
+- Цвета, радиус, тень и шрифты берите из переменных `base.css` (`--pine`, `--moss`, `--rust`, `--sand`, `--paper`, `--ink`, `--error`, `--success`, `--radius`, `--font-head`). Свои значения не вписывайте.
+- Точки перелома: **1080 px**, **900 px** (меню становится бургером), **640 px** (одна колонка, таблицы прокручиваются в `.table-wrap`).
+- Шрифты: Bitter (заголовки) и Source Sans 3 (текст), из Google Fonts.
 
-### Чек-лист доступности для новых страниц
+### Доступность: что проверить на новой странице
 
-* У каждого поля есть `<label>`; ошибки связаны через `aria-invalid` и выводятся с `role="alert"`.
-* Используйте семантические элементы (`header`, `nav`, `main`, `section`, `footer`) и сохраняйте порядок заголовков.
-* У изображений есть `alt` и `loading="lazy"`; переключатели используют `aria-pressed`; у текущего пункта меню есть `aria-current`.
-* Всё работает с клавиатуры; контур фокуса остаётся видимым; ссылка «Skip to content» остаётся первой.
+- У каждого поля есть `<label>`; ошибки помечены `aria-invalid` и выводятся с `role="alert"`.
+- Используйте `header`, `nav`, `main`, `section`, `footer`, заголовки по порядку.
+- У картинок есть `alt` и `loading="lazy"`; у переключателей `aria-pressed`; у текущего пункта меню `aria-current`.
+- Всё работает с клавиатуры, фокус виден, «Skip to content» остаётся первой ссылкой.
 
-## 4. Добавление новой страницы — рецепт
+## 4. Как добавить новую страницу (5 шагов)
 
-1. `frontend/pages/news.html` — скопируйте похожую страницу (например, `pages/about.html`) как скелет: задайте `<title>`, описание,
-   `data-nav`, стили страницы и скрипты. Для страницы только для вошедших добавьте `hidden` в `<main id="main">`.
-2. `frontend/css/pages/news.css` — стили страницы (или используйте `info`).
-3. `frontend/js/pages/news.js` — если странице нужны данные или интерактивность: при необходимости `await requirePageUser()`, затем вызовы `api.*` и
-   состояния загрузчика. Добавьте функцию в `js/core/api.js` (и эндпоинт в бэкенд), если таких данных ещё нет.
-4. Добавьте ссылку в меню в `js/components/layout.js` (`menuLinksFor()`) и в подвал.
-5. На Vercel настраивать ничего не нужно: каждый файл в `frontend/` отдаётся как есть.
-6. Добавьте тест-кейс для API, если странице нужен новый эндпоинт (см. [TESTING.md](TESTING.md)).
+1. **HTML.** Скопируйте похожую страницу, например `pages/about.html`, в `frontend/pages/news.html`. Поменяйте `<title>`, описание, `data-nav`, стили и скрипты. Для закрытой страницы добавьте `hidden` в `<main id="main">`.
+2. **Стили.** Создайте `frontend/css/pages/news.css` (или возьмите готовый `info`).
+3. **Скрипт.** Если нужны данные или действия, создайте `frontend/js/pages/news.js`: при необходимости `await requirePageUser()`, потом вызовы `api.*` и состояния загрузки. Нужного запроса нет? Добавьте функцию в `js/core/api.js` и эндпоинт в бэкенд (и тест, см. [TESTING.md](TESTING.md)).
+4. **Меню.** Добавьте ссылку в `menuLinksFor()` в `js/components/layout.js` и в подвал.
+5. **Деплой.** На Vercel настраивать ничего не нужно: он отдаёт любой файл из `frontend/`.
 
-## 5. Изображения
+## 5. Картинки
 
 ```
-images/adventures/   фото 13 поездок (на них ссылается adventures.image)
+images/adventures/   фото 13 поездок (поле adventures.image)
 images/brand/        логотип
 images/patterns/     фоновые узоры
 images/ui/           placeholder.svg, avatar-empty.svg
-images/photos/       фоны героя и страниц
+images/photos/       фоны главной и других страниц
 ```
 
-Фото с [Unsplash](https://unsplash.com). Поле `image` поездки может быть путём (`images/adventures/kolsai.jpg`),
-ссылкой `https://` или загруженным значением `data:image/…`; `imageSrc()` обрабатывает все три варианта.
+Фото с [Unsplash](https://unsplash.com). Поле `image` у поездки может быть путём (`images/adventures/kolsai.jpg`), ссылкой `https://` или загруженной картинкой `data:image/…`. Все три случая обрабатывает `imageSrc()`.

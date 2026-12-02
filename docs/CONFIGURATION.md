@@ -1,40 +1,44 @@
-# Конфигурация
+# Настройки проекта
 
-Все настройки читаются через `Config::get('db.host')` ([`backend/app/Core/Config.php`](../backend/app/Core/Config.php)) из
-[`backend/app/config.php`](../backend/app/config.php). Это настройки **бэкенда**; у сайта (`frontend/`) нет секретов — его единственная настройка — адрес бэкенда в `frontend/vercel.json` (§6). Больше нигде в коде файлы и переменные окружения для настроек не читаются.
+Настройки есть только у **бэкенда** (`backend/`). У сайта (`frontend/`) секретов нет. Его единственная настройка — адрес бэкенда в `frontend/vercel.json`.
+
+Настройки читает [`backend/app/config.php`](../backend/app/config.php), в коде они берутся так: `Config::get('db.host')`.
 
 ## 1. Откуда берётся значение
 
-Каждый следующий шаг переопределяет предыдущий:
+Каждый следующий пункт перебивает предыдущий. Пустые переменные окружения игнорируются.
 
-| # | Источник | Для чего |
+| # | Источник | Когда нужен |
 |---|---|---|
-| 1 | Значения по умолчанию внутри `backend/app/config.php` | работает «из коробки», кроме пароля |
-| 2 | `backend/config.local.php` | ваш компьютер; **не в git** (`.gitignore`, `backend/.dockerignore`) |
-| 3 | переменная окружения `DATABASE_URL` | хостинги (Render, Neon, Railway…); заменяет весь блок `db` |
-| 4 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE` | переопределение блока `db` по частям (Docker, CI) |
-| 5 | `APP_ENV`, `APP_URL` | переопределяют `app.env` и `app.url` |
-
-Пустые переменные окружения игнорируются.
+| 1 | Значения по умолчанию в `backend/app/config.php` | всегда; работает «из коробки», кроме пароля БД |
+| 2 | Файл `backend/config.local.php` | на вашем компьютере; **не попадает в git** |
+| 3 | `DATABASE_URL` | на хостинге (Render и др.): вся база одной строкой |
+| 4 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE` | Docker, CI: база по частям |
+| 5 | `APP_ENV`, `APP_URL` | перебивают `app.env` и `app.url` |
 
 ## 2. Все настройки
 
-| Ключ | По умолчанию | Переменная окружения | Значение |
+| Настройка | По умолчанию | Переменная | Что это |
 |---|---|---|---|
-| `app.env` | `development` | `APP_ENV` | `production` скрывает демо-ссылку сброса пароля в ответах API. Подробности ошибок посетителям не показываются ни в одном режиме (они попадают в лог) |
-| `app.timezone` | `Asia/Almaty` | — | часовой пояс PHP **и** сессии PostgreSQL, поэтому `CURRENT_DATE` в SQL означает тот же день, что и `new DateTimeImmutable('today')` в PHP |
-| `app.url` | не задан | `APP_URL` | Публичный адрес **сайта** (фронтенда), используется в ссылках сброса пароля: `frontend_url('forgot.html?token=…')` → `https://tropa.vercel.app/forgot.html?token=…`. **Задайте его на Render**, потому что API видит только свой адрес на Render. Без него адрес строится из запроса (верно только когда сайт и API на одном адресе, например с `dev-router.php`) |
-| `db.host` | `127.0.0.1` | `DB_HOST` | хост PostgreSQL |
-| `db.port` | `5432` | `DB_PORT` | |
-| `db.name` | `tropa` | `DB_NAME` | имя базы данных (строчные буквы, цифры, `_`) |
-| `db.user` | `tropa_app` | `DB_USER` | роль приложения — см. [DATABASE.md](DATABASE.md) |
-| `db.password` | пусто | `DB_PASSWORD` | **обязательно задать** |
-| `db.sslmode` | `prefer` | `DB_SSLMODE` | облачным базам обычно нужен `require`. С `DATABASE_URL` значение по умолчанию становится `require`, если в адресе нет `?sslmode=…` |
+| `app.env` | `development` | `APP_ENV` | `production` прячет демо-ссылку сброса пароля. Подробности ошибок посетителям не показываются никогда (они идут в лог) |
+| `app.timezone` | `Asia/Almaty` | — | часовой пояс PHP и PostgreSQL (чтобы «сегодня» везде было одним и тем же днём) |
+| `app.url` | не задана | `APP_URL` | адрес **сайта** (Vercel). Нужен для ссылок сброса пароля. **Задайте на Render**, иначе ссылка поведёт на адрес Render |
+| `db.host` | `127.0.0.1` | `DB_HOST` | где живёт PostgreSQL |
+| `db.port` | `5432` | `DB_PORT` | порт |
+| `db.name` | `tropa` | `DB_NAME` | имя базы |
+| `db.user` | `tropa_app` | `DB_USER` | пользователь приложения ([DATABASE.md](DATABASE.md)) |
+| `db.password` | пусто | `DB_PASSWORD` | пароль. **Обязательно задать** |
+| `db.sslmode` | `prefer` | `DB_SSLMODE` | облачным базам обычно нужен `require`. С `DATABASE_URL` по умолчанию тоже `require` |
 
-Формат `DATABASE_URL`: `postgres://user:password@host:5432/dbname?sslmode=require`
-(имя пользователя и пароль декодируются из URL, поэтому специальные символы нужно закодировать через `%`).
+Как выглядит `DATABASE_URL`:
 
-## 3. `config.local.php`
+```
+postgres://user:password@host:5432/dbname?sslmode=require
+```
+
+Если в пароле есть спецсимволы, закодируйте их через `%`.
+
+## 3. Файл `config.local.php` (на своём компьютере)
 
 ```bash
 cp backend/config.example.php backend/config.local.php
@@ -49,28 +53,26 @@ return [
         'port' => 5432,
         'name' => 'tropa',
         'user' => 'tropa_app',
-        'password' => 'choose-a-password',
+        'password' => 'придумайте-пароль',
     ],
 ];
 ```
 
-Переопределяются только перечисленные ключи (`array_replace_recursive`). `backend/database/setup.php` читает тот же файл
-и создаёт по нему роль и базу данных, поэтому пароль, который вы здесь напишете, станет настоящим.
+Пишите только то, что хотите поменять. Скрипт `backend/database/setup.php` читает этот же файл и создаёт пользователя и базу с вашим паролем.
 
-## 4. Переменные для скриптов (не для сайта)
+## 4. Переменные для скриптов
 
-| Переменная | Кто использует | Значение |
+| Переменная | Кто читает | Что это |
 |---|---|---|
-| `DB_ADMIN_USER` | `backend/database/setup.php` | суперпользователь PostgreSQL для разовой настройки (по умолчанию `postgres`) |
-| `DB_ADMIN_PASSWORD` | `backend/database/setup.php` | его пароль; если не задан, скрипт спросит в терминале. Нигде не сохраняется |
-| `PORT` | `backend/Dockerfile` | порт, который слушает Apache (хостинги задают его сами; по умолчанию `80`) |
+| `DB_ADMIN_USER` | `backend/database/setup.php` | суперпользователь PostgreSQL для первой настройки (по умолчанию `postgres`) |
+| `DB_ADMIN_PASSWORD` | `backend/database/setup.php` | его пароль. Если не задан, скрипт спросит в терминале и нигде не сохранит |
+| `PORT` | `backend/Dockerfile` | порт Apache (хостинг задаёт сам; по умолчанию `80`) |
 
-Docker Compose задаёт свои значения в [`docker-compose.yml`](../docker-compose.yml)
-(`DB_HOST=database`, пользователь/пароль `tropa_app` / `tropa_docker_password`, `APP_ENV=development`, `APP_URL=http://localhost:8080`). На Render те же переменные задаются в [`render.yaml`](../render.yaml) и на вкладке *Environment* сервиса.
+Docker Compose берёт значения из [`docker-compose.yml`](../docker-compose.yml): `DB_HOST=database`, пользователь `tropa_app`, пароль `tropa_docker_password`, `APP_ENV=development`, `APP_URL=http://localhost:8080`. На Render те же переменные заданы в [`render.yaml`](../render.yaml) и на вкладке *Environment* сервиса.
 
 ## 5. Константы в коде
 
-Значения, которые являются правилами продукта, а не настройками развёртывания, — это именованные константы рядом с кодом, который их использует.
+Правила продукта (цены допов, лимиты) записаны константами рядом с кодом, а не в настройках.
 
 | Константа | Значение | Файл |
 |---|---|---|
@@ -88,25 +90,30 @@ Docker Compose задаёт свои значения в [`docker-compose.yml`](
 | `MIN_MATCH_TO_SHOW` | 45 % | `frontend/js/services/recommendation.js` |
 | `SEARCH_DELAY` | 300 мс | `frontend/js/pages/adventures.js` |
 
-Цены дополнительных услуг есть и в `frontend/js/data/constants.js` (для цены в реальном времени). **Меняйте оба места вместе**;
-учитывается значение сервера.
+Цены допов продублированы в `frontend/js/data/constants.js` (для расчёта на лету). **Меняйте в двух местах.** Настоящую цену всё равно считает сервер.
 
 ## 6. Правила веб-сервера
 
-| Файл | Для чего | Что делает |
+| Файл | Где работает | Что делает |
 |---|---|---|
-| `frontend/vercel.json` | Vercel (сайт) | `rewrites`: `/api/:path*` → `https://<your-service>.onrender.com/api/:path*`, чтобы браузер видел один адрес; `headers`: `nosniff`, `X-Frame-Options`, `Referrer-Policy`. **Замените адрес-заглушку на ваш сервис Render** |
-| `dev-router.php` | `php -S localhost:8000 dev-router.php` (корень проекта) | `/api/…` → `backend/api/index.php`; всё остальное отдаётся из `frontend/`; иначе страница 404 |
-| `docker/nginx.conf` | `docker compose` | то же разделение, что в `vercel.json`: отдаёт `frontend/`, перенаправляет `/api/` в контейнер бэкенда |
+| `frontend/vercel.json` | Vercel (сайт) | пересылает `/api/:path*` на `https://<сервис>.onrender.com/api/:path*`; добавляет защитные заголовки (`nosniff`, `X-Frame-Options`, `Referrer-Policy`). **Адрес-заглушка уже заменена** на `project-final-fnlk.onrender.com` |
+| `dev-router.php` | `php -S localhost:8000 dev-router.php` (из корня проекта) | `/api/…` отдаёт бэкенду, остальное берёт из `frontend/`, иначе 404 |
+| `docker/nginx.conf` | `docker compose` | то же, что `vercel.json`: отдаёт `frontend/` и пересылает `/api/` в контейнер бэкенда |
 | `backend/router.php` | `cd backend && php -S localhost:8001 router.php` | только API: `/api/…` → `api/index.php`, иначе JSON 404 |
-| `backend/.htaccess` | Apache (XAMPP, MAMP, хостинги, образ Docker) | `/api/…` → `api/index.php`; 404 для `app/`, `database/`, `tests/`, `config*.php`, `Dockerfile`, файлов с точки; `Options -Indexes` |
-| `backend/app/.htaccess` | Apache | `Require all denied` для PHP-приложения |
-| `render.yaml` | Render Blueprint | сервис API (Docker, `rootDir: backend`) и его база данных PostgreSQL |
+| `backend/.htaccess` | Apache (XAMPP, MAMP, хостинг, образ Docker) | `/api/…` → `api/index.php`; закрывает `app/`, `database/`, `tests/`, `config*.php`, `Dockerfile`, файлы с точки |
+| `backend/app/.htaccess` | Apache | `Require all denied` для кода приложения |
+| `render.yaml` | Render | описывает API (Docker, `rootDir: backend`) и базу PostgreSQL |
 
-Сайт использует абсолютные ссылки (`/pages/details.html?id=5`), поэтому его нужно отдавать из корня домена.
+Сайт использует ссылки от корня (`/pages/details.html?id=5`), поэтому его нужно открывать с корня домена.
 
-## 7. Логирование
+## 7. Логи
 
-`display_errors` всегда выключен; ошибки пишутся в `error_log` PHP с префиксом `[Tropa]`.
-Со встроенным сервером это терминал, где запущен `php -S`; в Docker — `docker compose logs backend`; на Render — вкладка *Logs* сервиса.
-Ссылки сброса пароля тоже пишутся туда: `[Tropa] Password reset link for <email>: <link>`.
+Ошибки не показываются на странице, а пишутся в лог PHP с пометкой `[Tropa]`. Где смотреть:
+
+| Где запущено | Где лог |
+|---|---|
+| `php -S` | в терминале, где запущен сервер |
+| Docker | `docker compose logs backend` |
+| Render | вкладка *Logs* сервиса |
+
+Ссылки сброса пароля тоже пишутся в лог: `[Tropa] Password reset link for <email>: <link>`.

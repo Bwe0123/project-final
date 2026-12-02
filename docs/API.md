@@ -1,41 +1,49 @@
-# Справочник по API
+# API: все адреса и примеры
 
-Всё, что сайт делает после загрузки страницы, идёт через этот JSON API.
-Маршруты описаны в [`backend/app/routes.php`](../backend/app/routes.php); все примеры ответов ниже сняты
-с работающего приложения. API — это **бэкенд** (PHP, Render); сайт (`frontend/`, Vercel) является его клиентом и
-обращается к нему через rewrite Vercel `/api/*` → Render, то есть вызывает тот же адрес `/api/...`, что и страницы.
+Сайт после загрузки страницы работает только через этот API. API возвращает данные в формате JSON.
+Список адресов лежит в [`backend/app/routes.php`](../backend/app/routes.php). Примеры ответов взяты с работающего приложения.
 
-## 1. Соглашения
+API — это **бэкенд** (PHP на Render). Сайт (Vercel) вызывает те же адреса `/api/...`, а Vercel пересылает их на Render.
+
+## Содержание
+
+1. [Общие правила](#1-общие-правила)
+2. [Вызов API не из браузера](#2-вызов-api-не-из-браузера-curl-postman)
+3. [Ошибки](#3-ошибки)
+4. [Как выглядят объекты](#4-как-выглядят-объекты)
+5. [Адреса](#5-адреса)
+
+## 1. Общие правила
 
 | | |
 |---|---|
-| **Базовый URL** | `/api` — например, `http://localhost:8000/api/adventures` локально, `https://<site>.vercel.app/api/adventures` (пересылается на Render) или `https://<service>.onrender.com/api/adventures` напрямую |
-| **Формат** | JSON на входе, JSON на выходе. С телом запроса отправляйте `Content-Type: application/json`. Ответы в UTF-8, `Cache-Control: no-store` |
-| **Аутентификация** | cookie PHP-сессии `TROPA_SESSION` (HttpOnly, SameSite=Lax). Вход — `POST /login`; cookie устанавливается автоматически |
-| **CSRF** | Каждый `POST`, `PUT`, `PATCH`, `DELETE` обязан отправлять заголовок `X-CSRF-Token`. Для `GET` токен не нужен. См. §2 |
-| **Идентификаторы** | `{id}` в пути совпадает только с цифрами; `/adventures/abc` — это 404 |
-| **Имена** | поля JSON — `camelCase` (`groupMax`), столбцы базы данных — `snake_case` (`group_max`) |
-| **Даты** | Вход: `YYYY-MM-DD` (только реальные календарные даты; `2026-02-30` отклоняется). Выход: поля `date` в формате `YYYY-MM-DD`, временные метки в ISO 8601 со смещением (`2026-03-10T18:30:00+05:00`) |
-| **Деньги** | Целые тенге (₸), целые числа. Нигде нет дробной части |
-| **Макс. тело запроса** | 6 МБ (фото отправляются текстом `data:image/...;base64,...`). Больше → `413` |
+| **Адрес** | всё начинается с `/api`. Локально `http://localhost:8000/api/adventures`, в интернете `https://<сайт>.vercel.app/api/adventures` |
+| **Формат** | JSON туда и обратно. Если отправляете тело, добавьте заголовок `Content-Type: application/json` |
+| **Вход** | cookie `TROPA_SESSION` ставится сама после `POST /login` |
+| **Защита CSRF** | каждый запрос `POST`, `PUT`, `PATCH`, `DELETE` должен слать заголовок `X-CSRF-Token`. Для `GET` не нужен. См. §2 |
+| **`{id}` в адресе** | только цифры. `/adventures/abc` даст 404 |
+| **Имена полей** | в JSON `camelCase` (`groupMax`), в базе `snake_case` (`group_max`) |
+| **Даты** | отправляем `YYYY-MM-DD` (только настоящие даты, `2026-02-30` не пройдёт). Получаем даты так же, а время — как `2026-03-10T18:30:00+05:00` |
+| **Деньги** | тенге (₸), целые числа |
+| **Размер запроса** | до 6 МБ (фото передаются текстом `data:image/...;base64,...`), больше — ошибка `413` |
 
-**Кто может вызывать** (столбец «Доступ» в таблицах ниже):
+**Кто может вызывать** (колонка «Доступ» ниже):
 
-| Значение | Что означает | Если условие не выполнено |
+| Значение | Что значит | Если нельзя |
 |---|---|---|
 | anyone | вход не нужен | — |
-| user | выполнен вход | `401 Please log in first` |
-| owner | пользователь, которому принадлежит запись | чужая запись отвечает `404` (не 403), чтобы нельзя было перебирать id |
+| user | нужно войти | `401 Please log in first` |
+| owner | запись принадлежит вам | чужая запись отвечает `404`, чтобы нельзя было перебирать номера |
 | admin | роль `admin` | `403 Only administrators can do this` |
 
-## 2. Вызов API не из браузера (curl, Postman, тесты)
+## 2. Вызов API не из браузера (curl, Postman)
 
-Сам сайт делает то же самое: `js/core/api.js` один раз запрашивает `GET /api/csrf-token` перед первым запросом, который меняет данные. Скрипт делает это вручную:
+Сайт делает то же самое: `js/core/api.js` один раз просит токен через `GET /api/csrf-token`, потом шлёт его в запросах, которые меняют данные. Руками это так:
 
 ```bash
 JAR=/tmp/tropa.cookies
 
-# 1. получить токен (это заодно создаёт cookie сессии)
+# 1. получить токен (заодно создаётся cookie сессии)
 TOKEN=$(curl -s -c $JAR -b $JAR http://localhost:8000/api/csrf-token | php -r 'echo json_decode(stream_get_contents(STDIN))->csrfToken;')
 
 # 2. войти
@@ -47,36 +55,34 @@ curl -s -c $JAR -b $JAR -X POST http://localhost:8000/api/login \
 curl -s -b $JAR http://localhost:8000/api/bookings/mine
 ```
 
-Токен принадлежит сессии и переживает вход (идентификатор сессии пересоздаётся, данные сохраняются).
-`backend/tests/run-tests.php` делает ровно это в своём классе `Browser` и для надёжности запрашивает свежий токен после входа.
+Токен привязан к сессии и после входа остаётся рабочим. Автотесты (`backend/tests/run-tests.php`) делают то же самое.
 
 ## 3. Ошибки
 
-У каждой ошибки одинаковая форма:
+Любая ошибка выглядит одинаково:
 
 ```json
 { "error": "Please enter a valid email, like name@mail.com", "field": "email" }
 ```
 
-`error` — сообщение, которое безопасно показывать человеку. `field` — имя неверного поля запроса
-(сайт выводит сообщение под этим полем) или `null`.
+`error` — текст, который можно показать человеку. `field` — какое поле неверно (сайт показывает текст под этим полем) или `null`.
 
-| Статус | Когда |
+| Код | Что случилось |
 |---|---|
-| `400` | неверный или отсутствующий ввод (`field` называет поле); нарушено правило (дата в прошлом, недопустимая смена статуса) |
-| `401` | не выполнен вход; неверная почта или пароль |
-| `403` | отсутствует/неверный токен CSRF; вход выполнен, но пользователь не админ; отзыв без завершённой поездки |
-| `404` | нет такой записи, неизвестный адрес API или чужая бронь/отзыв |
-| `405` | такой адрес есть, но не с этим методом |
-| `409` | конфликт с существующими данными: почта занята, дата полностью занята, отзыв уже написан, нарушение уникальности или внешнего ключа в БД |
-| `413` | тело запроса больше 6 МБ |
-| `429` | 5 неверных паролей подряд — вход заблокирован на 5 минут |
-| `500` | непредвиденная ошибка (подробности только в логе сервера) |
+| `400` | неверные или пустые данные; нарушено правило (дата в прошлом, нельзя так менять статус) |
+| `401` | вы не вошли, либо неверные почта или пароль |
+| `403` | нет или неверный токен CSRF; вы не админ; отзыв без завершённой поездки |
+| `404` | такой записи или такого адреса нет; или это чужая бронь или отзыв |
+| `405` | адрес есть, но другим способом (например, `GET` вместо `POST`) |
+| `409` | конфликт с данными: почта занята, места на дату кончились, отзыв уже написан |
+| `413` | запрос больше 6 МБ |
+| `429` | 5 неверных паролей подряд: вход закрыт на 5 минут |
+| `500` | непредвиденная ошибка сервера (подробности только в его логе) |
 | `503` | база данных недоступна |
 
-## 4. Объекты
+## 4. Как выглядят объекты
 
-**User** (`/me`, `/login`, `/register`; никогда не содержит хэш пароля)
+**User** — пользователь (`/me`, `/login`, `/register`). Пароля в нём нет.
 
 ```json
 {
@@ -86,10 +92,9 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
 }
 ```
 
-`photo` — это `""`, путь на сайте или URL `data:image/...`. `preferences` — `null` или ответы квиза
-(см. `PUT /me/preferences`).
+`photo`: `""`, путь на сайте или `data:image/...`. `preferences`: `null` или ответы квиза.
 
-**Adventure** (`/adventures`, `/adventures/{id}`, элементы `/adventures/search`)
+**Adventure** — поездка (`/adventures`, `/adventures/{id}`, список из `/adventures/search`).
 
 ```json
 {
@@ -107,10 +112,11 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
 }
 ```
 
-`rating` равен `null`, пока нет отзывов. `bookingsCount` не учитывает отменённые брони.
-`price` — цена за человека, `groupMax` — число мест на одну дату отправления.
+- `rating` = `null`, пока нет отзывов.
+- `bookingsCount` считает брони без отменённых.
+- `price` — цена за человека, `groupMax` — мест на одну дату.
 
-**Booking**
+**Booking** — бронь.
 
 ```json
 {
@@ -124,15 +130,16 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
 }
 ```
 
-`adventureId` равен `null`, если поездку потом удалили; `title` и `pricePerPerson` — копии, снятые в момент
-бронирования. `GET /bookings/{id}` добавляет `history`:
+- `adventureId` = `null`, если поездку потом удалили.
+- `title` и `pricePerPerson` — копии на момент брони.
+- `GET /bookings/{id}` добавляет `history` (кто и когда менял статус):
 
 ```json
 "history": [{ "oldStatus": null, "newStatus": "Pending", "changedAt": "2026-02-01T16:30:00+05:00",
               "changedBy": "Daniyar Tulegenov", "changedByRole": "user" }]
 ```
 
-**Review**
+**Review** — отзыв.
 
 ```json
 { "id": 3, "userId": 12, "adventureId": 4, "rating": 4, "comment": "Good instructor ...",
@@ -140,69 +147,74 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
   "authorName": "Saule M.", "authorPhoto": "" }
 ```
 
-## 5. Эндпоинты
+## 5. Адреса
 
 ### 5.1 Аккаунт
 
-| Метод и путь | Доступ | Назначение |
+| Адрес | Доступ | Что делает |
 |---|---|---|
-| `GET /me` | anyone | текущий пользователь или `null` для гостей (это **не** ошибка, статус 200) |
-| `GET /csrf-token` | anyone | `{ "csrfToken": "…" }` для клиентов не из браузера |
+| `GET /me` | anyone | кто вошёл; для гостя вернёт `null` (это не ошибка) |
+| `GET /csrf-token` | anyone | выдаёт `{ "csrfToken": "…" }` |
 | `POST /register` | anyone | создать аккаунт |
-| `POST /login` | anyone | начать сессию |
-| `POST /logout` | user | уничтожить сессию |
+| `POST /login` | anyone | войти |
+| `POST /logout` | user | выйти |
 | `PATCH /me` | user | изменить профиль |
 | `PUT /me/preferences` | user | сохранить ответы квиза |
-| `POST /password-reset` | anyone | запросить ссылку для сброса |
+| `POST /password-reset` | anyone | попросить ссылку для сброса пароля |
 | `POST /password-reset/confirm` | anyone | задать новый пароль по токену из ссылки |
 
-**`POST /register`** — возвращает нового **User** (вход *не* выполняется; сайт затем отправляет человека на страницу входа).
+**`POST /register`** возвращает нового **User**. Войти он при этом не входит: сайт после этого открывает страницу входа.
 
 | Поле | Правило |
 |---|---|
-| `firstName`, `lastName` | обязательны, ≤ 40 символов |
-| `email` | обязателен, корректный формат, ≤ 254; хранится в нижнем регистре; должен быть свободным (в любом регистре) → `409` |
-| `password` | ≥ 8 символов, хотя бы одна буква и одна цифра (пробелы учитываются, не обрезаются) |
-| `phone` | необязателен; казахстанский мобильный `+7 7xx xxx xx xx` или `8 7xx …`, пробелы/дефисы/скобки игнорируются |
-| `birthDate` | необязательна; реальная дата, возраст 14–110 |
-| `photo` | необязательно; `data:image/(jpeg\|png\|webp\|gif);base64,…`, `images/…` или `https://…`; ≤ 500 000 символов |
+| `firstName`, `lastName` | обязательно, до 40 символов |
+| `email` | обязательно, правильный формат, до 254 символов; хранится строчными буквами; занята — `409` |
+| `password` | от 8 символов, хотя бы одна буква и одна цифра |
+| `phone` | не обязательно; мобильный Казахстана `+7 7xx xxx xx xx` или `8 7xx …`; пробелы, дефисы и скобки не мешают |
+| `birthDate` | не обязательно; настоящая дата, возраст 14–110 лет |
+| `photo` | не обязательно; `data:image/(jpeg\|png\|webp\|gif);base64,…`, `images/…` или `https://…`; до 500 000 символов |
 
-**`POST /login`** — `{ "email", "password" }` → **User**. Неверная почта *или* пароль → `401`
-`"The email or the password is wrong"` (один и тот же текст в обоих случаях). Пять неудач блокируют вход на 5 минут (`429`).
+**`POST /login`**: `{ "email", "password" }` → **User**.
 
-**`PATCH /me`** — те же поля, что при регистрации, только `password` необязателен (пусто = оставить старый).
-`photo`: ключа нет = оставить текущее фото, `""` = удалить, значение = заменить. Возвращает **User**.
+- Неверная почта или неверный пароль → `401 "The email or the password is wrong"`. Текст один и тот же, чтобы нельзя было проверять чужие почты.
+- 5 ошибок подряд → вход закрыт на 5 минут (`429`).
 
-**`PUT /me/preferences`** — ответы квиза «Find my trip». Возвращает **User**.
+**`PATCH /me`**: те же поля, что при регистрации; `password` можно не слать (останется старый).
+Поле `photo`: нет ключа — фото не меняется, `""` — удалить, значение — заменить. Возвращает **User**.
+
+**`PUT /me/preferences`** — ответы квиза. Возвращает **User**.
 
 | Поле | Правило |
 |---|---|
-| `interests` | непустой список кодов категорий (`hiking`, `water`, `snow`, `horse`, `cycling`, `camping`, `roadtrip`) |
-| `level` | `easy` \| `moderate` \| `hard` |
-| `budget` | целое 5 000 – 120 000 |
-| `length` | `day` \| `weekend` \| `long` |
-| `month` | целое 1 – 12 |
-| `company` | `solo` \| `couple` \| `friends` \| `family` |
+| `interests` | список кодов категорий, не пустой: `hiking`, `water`, `snow`, `horse`, `cycling`, `camping`, `roadtrip` |
+| `level` | `easy`, `moderate` или `hard` |
+| `budget` | целое от 5 000 до 120 000 |
+| `length` | `day`, `weekend` или `long` |
+| `month` | целое от 1 до 12 |
+| `company` | `solo`, `couple`, `friends` или `family` |
 
-**`POST /password-reset`** — `{ "email" }` → `{ "ok": true, "demoResetLink": "…" | null }`.
-Ответ одинаков независимо от того, существует ли почта. Ссылка записывается в лог сервера;
-`demoResetLink` содержит её **только когда `app.env` не равно `production`** (почтового сервера нет).
+**`POST /password-reset`**: `{ "email" }` → `{ "ok": true, "demoResetLink": "…" | null }`.
 
-**`POST /password-reset/confirm`** — `{ "token", "password" }` → `{ "email": "…" }`. Токен — это
-64-символьное значение из ссылки (`forgot.html?token=…` на сайте, строится из настройки `APP_URL`); действует 1 час, срабатывает один раз. Неверный/просроченный → `400`.
+- Ответ одинаковый, есть такая почта или нет.
+- Ссылка пишется в лог сервера (почты в проекте нет).
+- В ответе `demoResetLink` есть **только когда `app.env` не `production`**.
 
-### 5.2 Приключения
+**`POST /password-reset/confirm`**: `{ "token", "password" }` → `{ "email": "…" }`.
+Токен — 64 символа из ссылки (`forgot.html?token=…`, адрес берётся из настройки `APP_URL`).
+Он живёт 1 час и срабатывает один раз. Неверный или просроченный → `400`.
 
-| Метод и путь | Доступ | Назначение |
+### 5.2 Поездки
+
+| Адрес | Доступ | Что делает |
 |---|---|---|
-| `GET /lookups` | anyone | категории (с числом поездок) и регионы, для фильтров и форм |
-| `GET /adventures` | anyone | все приключения (массив **Adventure**) |
+| `GET /lookups` | anyone | категории (с числом поездок) и регионы для фильтров и форм |
+| `GET /adventures` | anyone | все поездки |
 | `GET /adventures/search` | anyone | одна страница каталога |
-| `GET /home` | anyone | всё, что показывает главная: `numbers`, `categories`, `popular` |
-| `GET /adventures/{id}` | anyone | один **Adventure** |
-| `GET /adventures/{id}/similar` | anyone | до 3 похожих **Adventure** («Вам также может понравиться»); `404`, если поездки нет |
-| `GET /adventures/{id}/availability?date=` | anyone | свободные места на дату |
-| `POST /adventures` | admin | создать |
+| `GET /home` | anyone | всё для главной: `numbers`, `categories`, `popular` |
+| `GET /adventures/{id}` | anyone | одна поездка |
+| `GET /adventures/{id}/similar` | anyone | до 3 похожих поездок; `404`, если поездки нет |
+| `GET /adventures/{id}/availability?date=` | anyone | сколько мест свободно на дату |
+| `POST /adventures` | admin | создать поездку |
 | `PUT /adventures/{id}` | admin | заменить все поля |
 | `DELETE /adventures/{id}` | admin | удалить (брони остаются с `adventureId: null`) |
 
@@ -211,10 +223,10 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
 ```json
 { "numbers":    { "trips": 13, "cheapest": 9000, "longest": 3 },
   "categories": [{ "code": "hiking", "name": "Hiking", "description": "lakes, canyons, glaciers", "count": 6 }],
-  "popular":    [ /* 6 Adventure, сначала лучше оценённые */ ] }
+  "popular":    [ /* 6 поездок, сначала с лучшей оценкой */ ] }
 ```
 
-**`GET /adventures/{id}/similar`** → массив **Adventure** (сначала та же категория, затем лучше оценённые; сама поездка не включается).
+**`GET /adventures/{id}/similar`** → список поездок: сначала та же категория, потом с лучшей оценкой. Сама поездка в список не входит.
 
 **`GET /lookups`**
 
@@ -223,23 +235,23 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
   "regions":    [{ "id": 3, "name": "Akmola region" }] }
 ```
 
-**`GET /adventures/search`** — все параметры необязательны:
+**`GET /adventures/search`** — все параметры по желанию:
 
 | Параметр | Значения | По умолчанию |
 |---|---|---|
-| `q` | текст, ≤ 100; ищет по названию, месту, региону, категории, краткому описанию (без учёта регистра) | — |
+| `q` | текст до 100 символов; ищет в названии, месте, регионе, категории, кратком описании | — |
 | `category` | код категории | любая |
-| `difficulty` | `easy` \| `moderate` \| `hard` | любая |
-| `maxPrice` | целое 0 – 1 000 000 (0 = любая) | любая |
-| `month` | 1 – 12 (0 = любой); поездка должна проходить в этом месяце | любой |
-| `sort` | `rating` \| `price-asc` \| `price-desc` \| `days` \| `popular` \| `newest` | `rating` |
-| `page` | 1 – 1000 | `1` |
-| `perPage` | 1 – 24 | `6` |
+| `difficulty` | `easy`, `moderate`, `hard` | любая |
+| `maxPrice` | от 0 до 1 000 000 (0 = без ограничения) | без ограничения |
+| `month` | 1–12 (0 = любой); поездка должна идти в этом месяце | любой |
+| `sort` | `rating`, `price-asc`, `price-desc`, `days`, `popular`, `newest` | `rating` |
+| `page` | 1–1000 | `1` |
+| `perPage` | 1–24 | `6` |
 
-Фильтры объединяются через AND. Неизвестные значения → `400` с названием параметра.
+Фильтры работают вместе (и то, и другое). Неизвестное значение → `400` с названием параметра.
 
 ```json
-{ "items": [ /* Adventure, … */ ], "total": 13, "page": 1, "perPage": 6, "pages": 3 }
+{ "items": [ /* поездки */ ], "total": 13, "page": 1, "perPage": 6, "pages": 3 }
 ```
 
 **`GET /adventures/{id}/availability?date=2027-01-09`**
@@ -248,33 +260,33 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
 { "date": "2027-01-09", "runsThatMonth": true, "groupMax": 6, "booked": 3, "placesLeft": 3 }
 ```
 
-**`POST /adventures`, `PUT /adventures/{id}`** — тело (все поля обязательны) → **Adventure**:
+**`POST /adventures` и `PUT /adventures/{id}`** — все поля обязательны, в ответ приходит **Adventure**:
 
 | Поле | Правило |
 |---|---|
-| `title` | 4 – 60 символов |
-| `location` | ≤ 200 |
-| `regionId` | id существующего региона |
-| `category` | существующий **код** категории (не id) |
-| `difficulty` | `easy` \| `moderate` \| `hard` |
-| `days` | целое 1 – 14 |
-| `price` | целое 1 000 – 1 000 000 |
-| `groupMax` | целое 1 – 40 |
-| `months` | непустой список из чисел 1 – 12 |
-| `groupTypes` | непустой список из `solo` / `couple` / `friends` / `family` |
-| `short` | ≤ 160 символов |
-| `description` | 40 – 3 000 символов |
-| `includes` | список текстов, каждый ≤ 200, не более 15; пустые строки отбрасываются (может быть пустым) |
-| `image` | ссылка (`images/…`, `https://…`) или `data:image/…;base64,…`, ≤ 2 000 000 символов |
+| `title` | 4–60 символов |
+| `location` | до 200 символов |
+| `regionId` | номер существующего региона |
+| `category` | **код** существующей категории (не номер) |
+| `difficulty` | `easy`, `moderate`, `hard` |
+| `days` | целое 1–14 |
+| `price` | целое 1 000–1 000 000 |
+| `groupMax` | целое 1–40 |
+| `months` | список чисел 1–12, не пустой |
+| `groupTypes` | список из `solo`, `couple`, `friends`, `family`, не пустой |
+| `short` | до 160 символов |
+| `description` | 40–3 000 символов |
+| `includes` | список текстов, каждый до 200 символов, не больше 15; пустые строки выбрасываются; список может быть пустым |
+| `image` | путь (`images/…`), ссылка (`https://…`) или `data:image/…;base64,…`; до 2 000 000 символов |
 
-Четыре таблицы поездки сохраняются в одной транзакции.
+Данные поездки лежат в четырёх таблицах, и сохраняются они одной транзакцией (всё или ничего).
 
 ### 5.3 Отзывы
 
-| Метод и путь | Доступ | Назначение |
+| Адрес | Доступ | Что делает |
 |---|---|---|
-| `GET /adventures/{id}/reviews` | anyone | отзывы, сводка и то, что разрешено вызывающему |
-| `POST /adventures/{id}/reviews` | user (завершил эту поездку) | добавить отзыв |
+| `GET /adventures/{id}/reviews` | anyone | отзывы, сводка и что можно делать вам |
+| `POST /adventures/{id}/reviews` | user (прошёл эту поездку) | написать отзыв |
 | `PUT /reviews/{id}` | owner | изменить свой отзыв |
 | `DELETE /reviews/{id}` | owner, admin | удалить |
 
@@ -282,97 +294,101 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
 
 ```json
 { "summary": { "average": 4.5, "total": 2, "byStars": { "5": 1, "4": 1, "3": 0, "2": 0, "1": 0 } },
-  "reviews": [ /* Review, … */ ],
+  "reviews": [ /* отзывы */ ],
   "canReview": false, "currentUserId": null, "isAdmin": false }
 ```
 
-`canReview` равно `true` только для вошедшего пользователя, у которого есть бронь этой поездки со статусом **Completed** и который ещё не писал отзыв.
+`canReview` = `true`, если вы вошли, у вас есть бронь этой поездки в статусе **Completed** и вы ещё не писали отзыв.
 
-Тело **`POST` / `PUT`**: `rating` — целое 1 – 5; `comment` — 10 – 1 000 символов. Возвращает **Review**.
-Ошибки: `403` нет завершённой поездки · `409` отзыв уже написан · `404` неизвестная поездка или чужой отзыв.
+Тело **`POST` и `PUT`**: `rating` — целое 1–5, `comment` — 10–1 000 символов. Возвращает **Review**.
+Ошибки: `403` — поездка не завершена, `409` — отзыв уже есть, `404` — нет такой поездки или это чужой отзыв.
 
-### 5.4 Сохранённые поездки
+### 5.4 Сохранённые поездки (кнопка ♥)
 
-| Метод и путь | Доступ | Назначение |
+| Адрес | Доступ | Что делает |
 |---|---|---|
-| `GET /favorites` | user | мои сохранённые поездки, сначала новые: `[{ id, title, image, price, days, region, savedAt }]` |
-| `POST /favorites/{adventureId}` | user | сохранить → `{ "adventureId": 4, "isFavorite": true }`; повторное сохранение допустимо |
+| `GET /favorites` | user | мои сохранённые, новые сверху: `[{ id, title, image, price, days, region, savedAt }]` |
+| `POST /favorites/{adventureId}` | user | сохранить → `{ "adventureId": 4, "isFavorite": true }`; повторно можно |
 | `DELETE /favorites/{adventureId}` | user | убрать → `{ "adventureId": 4, "isFavorite": false }` |
 
 ### 5.5 Брони
 
-| Метод и путь | Доступ | Назначение |
+| Адрес | Доступ | Что делает |
 |---|---|---|
 | `POST /bookings` | user | создать бронь |
-| `GET /bookings/mine` | user | мои брони (массив **Booking**) |
-| `GET /bookings/{id}` | owner, admin | одна **Booking** с `history` |
-| `POST /bookings/{id}/cancel` | owner | отменить мою бронь |
-| `GET /bookings?status=&q=` | admin | все брони; `status` — один из четырёх статусов, `q` ≤ 100 символов, ищет по номеру брони, названию поездки, имени или почте клиента |
+| `GET /bookings/mine` | user | мои брони |
+| `GET /bookings/{id}` | owner, admin | одна бронь с `history` |
+| `POST /bookings/{id}/cancel` | owner | отменить свою бронь |
+| `GET /bookings?status=&q=` | admin | все брони; `status` — один из четырёх статусов, `q` — до 100 символов (ищет по номеру, поездке, имени или почте клиента) |
 | `PATCH /bookings/{id}/status` | admin | сменить статус: `{ "status": "Confirmed" }` |
 
-**`POST /bookings`** → **Booking** (статус `Pending`).
+**`POST /bookings`** → **Booking** со статусом `Pending`.
 
 | Поле | Правило |
 |---|---|
 | `adventureId` | существующая поездка (иначе `404`) |
-| `date` | завтра … сегодня + 1 год, в месяце, когда поездка проходит |
-| `people` | целое 1 – 40 и ≤ оставшихся мест на эту дату (иначе `409`, поле `people`; всё занято → `409`, поле `date`) |
-| `gear` | boolean, `true` добавляет 4 000 ₸ за человека |
-| `pickup` | boolean, `true` добавляет 6 000 ₸ за группу |
-| `phone` | обязателен, формат казахстанского мобильного |
-| `notes` | необязательно, ≤ 300 символов |
-| `agree` | должно быть `true` (правила отмены), иначе `400`, поле `agree` |
+| `date` | от завтра до «сегодня + 1 год», в месяц, когда поездка идёт |
+| `people` | целое 1–40, не больше свободных мест на дату (иначе `409`, поле `people`; места кончились совсем → `409`, поле `date`) |
+| `gear` | `true`/`false`; `true` добавляет 4 000 ₸ за человека |
+| `pickup` | `true`/`false`; `true` добавляет 6 000 ₸ за всю группу |
+| `phone` | обязательно, мобильный Казахстана |
+| `notes` | не обязательно, до 300 символов |
+| `agree` | должно быть `true` (согласие с правилами отмены), иначе `400`, поле `agree` |
 
-Присланные клиентом `total` или `price` **игнорируются**: сервер считает
+Цену, которую присылает браузер (`total`, `price`), сервер **игнорирует** и считает сам:
 `price × people + gear × 4000 × people + pickup × 6000`.
 
-**`POST /bookings/{id}/cancel`** — только для броней `Pending`/`Confirmed`, не позднее чем за 48 часов до поездки.
+**`POST /bookings/{id}/cancel`**: можно только для `Pending` и `Confirmed` и не позже чем за 48 часов до поездки.
 
-**`PATCH /bookings/{id}/status`** — допустимые переходы: `Pending → Confirmed | Cancelled`,
-`Confirmed → Completed | Cancelled`. `Completed` и `Cancelled` — конечные; поездку можно завершить
-только в день поездки или позже. Всё остальное → `400`. Каждое изменение сохраняется в `history` брони.
+**`PATCH /bookings/{id}/status`**: разрешено только:
 
-Обоснование этих правил смотрите в [BUSINESS_RULES.md](BUSINESS_RULES.md).
+- `Pending` → `Confirmed` или `Cancelled`
+- `Confirmed` → `Completed` или `Cancelled`
 
-### 5.6 Админ-панель (всё только для admin)
+`Completed` и `Cancelled` — конец, из них не выйти. Завершить поездку можно только в день поездки или позже.
+Всё остальное — `400`. Каждое изменение записывается в `history`.
 
-| Метод и путь | Назначение |
+Зачем нужны эти правила: [BUSINESS_RULES.md](BUSINESS_RULES.md).
+
+### 5.6 Админка (всё только для admin)
+
+| Адрес | Что делает |
 |---|---|
-| `GET /admin/stats` | числа для дашборда |
-| `GET /admin/reports?from=&to=` | аналитические отчёты за период (по умолчанию текущий год); `400` с полем `from`, если период перевёрнут или дата неверна |
-| `GET /admin/users?q=` | пользователи со статистикой броней; `q` ищет по имени и почте |
+| `GET /admin/stats` | цифры для сводки |
+| `GET /admin/reports?from=&to=` | отчёты за период (по умолчанию — текущий год); если даты неверны или перепутаны — `400`, поле `from` |
+| `GET /admin/users?q=` | пользователи и их статистика; `q` ищет по имени и почте |
 | `PATCH /admin/users/{id}` | `{ "role": "user" \| "admin" }`; свою роль менять нельзя (`400`) |
-| `DELETE /admin/users/{id}` | удалить пользователя вместе с его бронями, отзывами и избранным (каскадно); себя удалить нельзя (`400`) |
-| `GET /admin/messages` | сообщения из формы контактов: сначала непрочитанные, затем новые |
+| `DELETE /admin/users/{id}` | удалить пользователя вместе с его бронями, отзывами и избранным; себя удалить нельзя (`400`) |
+| `GET /admin/messages` | сообщения из формы контактов: сначала непрочитанные, потом новые |
 | `PATCH /admin/messages/{id}` | `{ "isRead": true }` |
 | `DELETE /admin/messages/{id}` | удалить сообщение |
-| `POST /admin/reset` | восстановить исходные демо-данные (выполняет `backend/database/seed.sql`; **все изменения теряются**) |
+| `POST /admin/reset` | вернуть исходные демо-данные (запускает `backend/database/seed.sql`; **все изменения пропадут**) |
 
 **`GET /admin/stats`**
 
 ```json
 { "totals":   { "users": 13, "adventures": 13, "bookings": 42, "revenue": 3021000, "unreadMessages": 2 },
   "byStatus": [{ "status": "Cancelled", "count": 4 }],
-  "latest":   [ /* последние 5 Booking, … */ ],
+  "latest":   [ /* 5 последних броней */ ],
   "upcoming": [{ "date": "2026-12-12", "adventureId": 13, "title": "Kok-Zhailau meadow walk",
                  "groupMax": 15, "bookings": 1, "people": 2, "placesLeft": 13 }] }
 ```
 
-`upcoming` — отправления в ближайшие 60 дней. `revenue` — сумма `total` броней со статусом **Confirmed** и **Completed** (Pending и Cancelled ещё не деньги).
+`upcoming` — отправления в ближайшие 60 дней. `revenue` — сумма броней в статусах **Confirmed** и **Completed** (Pending и Cancelled пока не деньги).
 
 **`GET /admin/reports?from=2026-01-01&to=2026-12-31`**
 
 ```json
 { "from": "2026-01-01", "to": "2026-12-31",
-  "monthlyRevenue": [ /* Q8: одна строка на месяц: брони, путешественники, выручка … */ ],
+  "monthlyRevenue": [ /* Q8: по строке на месяц: брони, путешественники, выручка … */ ],
   "topAdventures": [ /* Q9: топ-5 по выручке */ ],
   "categoryPerformance": [ /* Q10 */ ], "topCustomers": [ /* Q11 */ ],
-  "adventuresWithoutBookings": [ /* Q12 */ ], "regionSummary": [ /* Q13 (период не ограничивает) */ ] }
+  "adventuresWithoutBookings": [ /* Q12 */ ], "regionSummary": [ /* Q13 (период не учитывает) */ ] }
 ```
 
-Что содержит каждый список, смотрите в [SQL_QUERIES.md](SQL_QUERIES.md). Раздел Reports в `admin.html` показывает их (`js/pages/admin/reports.js`).
+Что в каждом списке: [SQL_QUERIES.md](SQL_QUERIES.md). Показывает их раздел Reports в `admin.html` (`js/pages/admin/reports.js`).
 
-Элемент **`GET /admin/users`**:
+Одна запись в **`GET /admin/users`**:
 
 ```json
 { "id": 1, "firstName": "Admin", "lastName": "Tropa", "email": "admin@tropa.kz", "phone": "",
@@ -380,7 +396,7 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
   "bookingsCount": 0, "totalSpent": 0, "lastTripDate": null }
 ```
 
-Элемент **`GET /admin/messages`**:
+Одна запись в **`GET /admin/messages`**:
 
 ```json
 { "id": 5, "userId": null, "name": "Elena P.", "email": "elena.p@gmail.com", "topic": "I'm a guide",
@@ -389,16 +405,17 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
 
 ### 5.7 Форма контактов
 
-**`POST /messages`** (anyone) → `{ "ok": true }`. Если отправитель вошёл в аккаунт, сообщение привязывается к нему.
+**`POST /messages`** (anyone) → `{ "ok": true }`. Если человек вошёл, сообщение привязывается к его аккаунту.
 
 | Поле | Правило |
 |---|---|
-| `name` | 2 – 80 символов |
-| `email` | корректная почта |
-| `topic` | `Question about a booking` \| `Suggest a new route` \| `I'm a guide` \| `Something else` |
-| `message` | 20 – 1 000 символов |
+| `name` | 2–80 символов |
+| `email` | правильная почта |
+| `topic` | `Question about a booking`, `Suggest a new route`, `I'm a guide` или `Something else` |
+| `message` | 20–1 000 символов |
 
-## 6. Где используется каждый эндпоинт
+## 6. Где это вызывается в коде сайта
 
-JavaScript-клиент — [`frontend/js/core/api.js`](../frontend/js/core/api.js): по одной функции на эндпоинт
-(`api.searchAdventures()`, `api.createBooking()`, `api.getHome()`, `api.getSimilar()`, `api.getReports()`, …). Страницы сами никогда не вызывают `fetch`.
+Все вызовы лежат в [`frontend/js/core/api.js`](../frontend/js/core/api.js): по одной функции на адрес
+(`api.searchAdventures()`, `api.createBooking()`, `api.getHome()`, `api.getSimilar()`, `api.getReports()` и другие).
+Сами страницы `fetch` не вызывают.
