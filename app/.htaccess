@@ -1,0 +1,2 @@
+# The PHP code of the application is never opened directly from the browser.
+Require all denied

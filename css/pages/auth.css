@@ -1,0 +1,44 @@
+/* auth.css — login, register and forgot password pages */
+
+/* ---------- Auth pages (login / register) ---------- */
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: calc(100vh - 69px);
+}
+.auth-photo {
+  background: #2b3a33 url("../../images/photos/auth.jpg") center / cover;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 40px;
+  color: #fff;
+}
+.auth-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(20, 28, 24, 0.75), rgba(20, 28, 24, 0) 55%);
+}
+.auth-photo blockquote { position: relative; margin: 0; max-width: 420px; font-family: var(--font-head); font-size: 1.3rem; }
+.auth-photo cite { display: block; font-family: var(--font-body); font-size: 0.9rem; font-style: normal; margin-top: 10px; color: #d7ddd5; }
+
+.auth-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+}
+.auth-box { width: 100%; max-width: 440px; }
+.auth-box h1 { font-size: 2rem; }
+.auth-box .lead { color: var(--muted); margin-bottom: 26px; }
+.auth-links { text-align: center; margin-top: 22px; font-size: 0.95rem; }
+.auth-links p { margin-bottom: 6px; }
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 900px) {
+  .auth-layout { grid-template-columns: 1fr; }
+  .auth-photo { display: none; }
+}

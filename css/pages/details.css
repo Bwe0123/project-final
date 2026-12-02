@@ -1,0 +1,150 @@
+/* details.css — one adventure: big photo, facts, season bar, price box */
+
+/* ---------- Details page ---------- */
+
+.details-hero {
+  height: 420px;
+  background: var(--sand);
+  position: relative;
+  overflow: hidden;
+}
+.details-hero img { width: 100%; height: 100%; object-fit: cover; }
+
+.details-layout {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 40px;
+  align-items: start;
+  margin-top: -80px;
+  position: relative;
+}
+.details-main {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 36px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 24px 0 28px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.facts dt { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.facts dd { margin: 2px 0 0; font-weight: 700; }
+
+.check-list { list-style: none; padding: 0; margin: 0 0 24px; }
+.check-list li { padding-left: 26px; position: relative; margin-bottom: 8px; }
+.check-list li::before { content: "✓"; position: absolute; left: 0; color: var(--success); font-weight: 700; }
+
+.month-bar { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin-bottom: 8px; }
+.month-bar span {
+  text-align: center;
+  font-size: 0.75rem;
+  padding: 6px 0;
+  border-radius: 4px;
+  background: #ece6da;
+  color: var(--muted);
+}
+.month-bar span.on { background: var(--moss); color: #fff; font-weight: 700; }
+
+/* ---------- Title with the "Save" (♥) button ---------- */
+
+.title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.favorite-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 16px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.favorite-btn .heart { color: #c9c1b3; font-size: 1.2rem; transition: color 0.2s, transform 0.2s; }
+.favorite-btn:hover { border-color: var(--rust); }
+.favorite-btn[aria-pressed="true"] { border-color: var(--rust); background: #fbefe7; }
+.favorite-btn[aria-pressed="true"] .heart { color: var(--rust); transform: scale(1.15); }
+.favorite-btn[disabled] { opacity: 0.6; cursor: wait; }
+
+/* ---------- Reviews ---------- */
+
+.reviews { margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line); }
+
+.rating-summary { display: flex; gap: 32px; align-items: center; flex-wrap: wrap; margin-bottom: 24px; }
+.rating-big { display: flex; flex-direction: column; align-items: flex-start; }
+.rating-big strong { font-family: var(--font-head); font-size: 2.6rem; line-height: 1; }
+.rating-bars { list-style: none; padding: 0; margin: 0; flex: 1; min-width: 220px; }
+.rating-bars li { display: grid; grid-template-columns: 38px 1fr 24px; gap: 10px; align-items: center; font-size: 0.9rem; }
+.rating-bars .bar { height: 8px; background: #ece6da; border-radius: 4px; overflow: hidden; }
+.rating-bars .bar span { display: block; height: 100%; background: #d08a2e; }
+
+.review-form {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+  margin-bottom: 24px;
+}
+.review-form fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+.review-form .btn + .btn { margin-left: 6px; }
+
+/* Star picker: radio buttons in reverse order (5 → 1) shown left to right as 1 → 5.
+   "~" selects the following siblings, so hovering or checking a star colours it
+   and all the smaller ones. */
+.star-picker { display: inline-flex; flex-direction: row-reverse; gap: 4px; }
+.star-picker input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.star-picker label { font-size: 2rem; line-height: 1; color: #d6cfc2; cursor: pointer; transition: color 0.15s; }
+.star-picker input:checked ~ label,
+.star-picker label:hover,
+.star-picker label:hover ~ label { color: #d08a2e; }
+.star-picker input:focus-visible + label { outline: 3px solid var(--rust); outline-offset: 2px; border-radius: 4px; }
+
+.review-list { list-style: none; padding: 0; margin: 0; }
+.review { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.review:last-child { border-bottom: 0; }
+.review p { margin: 10px 0 8px; }
+.review-head { display: flex; align-items: center; gap: 12px; }
+.review-head .stars { margin-left: auto; }
+.review-head .avatar { width: 40px; height: 40px; font-size: 0.9rem; }
+.review-actions .btn + .btn { margin-left: 6px; }
+
+.side-card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 26px;
+  position: sticky;
+  top: 90px;
+}
+.side-card .price { font-size: 1.7rem; }
+.side-card ul { padding-left: 18px; color: var(--muted); font-size: 0.92rem; }
+
+/* grid items can't shrink below their content by default */
+.details-layout > * { min-width: 0; }
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1080px) {
+  .details-layout { grid-template-columns: 1fr 300px; gap: 24px; }
+  .facts { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 900px) {
+  .details-layout { grid-template-columns: 1fr; margin-top: -40px; }
+  .side-card { position: static; }
+  .details-hero { height: 300px; }
+}
+
+@media (max-width: 640px) {
+  .details-main { padding: 22px 18px; }
+  .facts { grid-template-columns: 1fr 1fr; }
+}

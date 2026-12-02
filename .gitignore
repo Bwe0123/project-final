@@ -1,0 +1,6 @@
+# local settings with passwords
+config.local.php
+
+# system files
+.DS_Store
+*.log

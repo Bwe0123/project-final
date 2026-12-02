@@ -1,0 +1,44 @@
+/* profile.css — "My profile" page */
+
+/* ---------- Profile ---------- */
+
+.profile-layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 32px;
+  align-items: start;
+}
+.profile-card { text-align: center; }
+.profile-card .avatar { width: 112px; height: 112px; font-size: 2.2rem; margin: 0 auto 14px; display: flex; }
+.profile-card h2 { font-size: 1.4rem; margin-bottom: 2px; }
+.info-list { text-align: left; margin: 22px 0; padding: 0; }
+.info-list div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 0.95rem; }
+.info-list dt { color: var(--muted); }
+.info-list dd { margin: 0; font-weight: 600; text-align: right; word-break: break-word; }
+.profile-card .btn { margin-bottom: 8px; }
+
+.pref-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.pref-tags span { background: var(--sand); padding: 5px 12px; border-radius: 999px; font-size: 0.9rem; }
+
+/* without this the bookings table pushed the page wider than a phone screen */
+.profile-layout > * { min-width: 0; }
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 900px) {
+  .profile-layout { grid-template-columns: 1fr; }
+}
+
+/* ---------- Saved trips ---------- */
+
+.saved-list { list-style: none; padding: 0; margin: 0; }
+.saved-item {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.saved-item:last-child { border-bottom: 0; }
+.saved-item .thumb { width: 72px; height: 50px; object-fit: cover; border-radius: 4px; }

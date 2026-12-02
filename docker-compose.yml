@@ -1,0 +1,39 @@
+# Run the whole project (website + PostgreSQL) with one command:
+#
+#     docker compose up --build
+#
+# Website:  http://localhost:8080
+# Database: localhost:5433, database "tropa", user "tropa_app" (password below) — open it in pgAdmin.
+# The tables and the test data are created automatically on the first start
+# (database/Dockerfile copies schema.sql and seed.sql into the PostgreSQL image).
+# To start again with fresh data:  docker compose down -v
+
+services:
+  database:
+    build: ./database
+    environment:
+      POSTGRES_DB: tropa
+      POSTGRES_USER: tropa_app
+      POSTGRES_PASSWORD: tropa_docker_password
+      TZ: Asia/Almaty
+    volumes:
+      - database-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+
+  website:
+    build: .
+    environment:
+      APP_ENV: development
+      DB_HOST: database
+      DB_PORT: 5432
+      DB_NAME: tropa
+      DB_USER: tropa_app
+      DB_PASSWORD: tropa_docker_password
+    ports:
+      - "8080:80"
+    depends_on:
+      - database
+
+volumes:
+  database-data:

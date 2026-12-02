@@ -1,0 +1,51 @@
+/* info.css — about, contact and privacy/terms pages */
+
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: center;
+}
+.split img { border-radius: var(--radius); width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+
+.values { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.values article { border-top: 3px solid var(--moss); padding-top: 16px; }
+.values p { color: var(--muted); }
+
+.diff-table td:first-child { width: 140px; }
+
+.faq details {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-bottom: 10px;
+  padding: 0 20px;
+}
+.faq summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 16px 0;
+  list-style-position: inside;
+}
+.faq details[open] summary { border-bottom: 1px dashed var(--line); margin-bottom: 12px; }
+.faq details p { color: var(--muted); }
+.faq-more { margin-top: 24px; }
+
+.contact-layout { display: grid; grid-template-columns: 1fr 1.4fr; gap: 40px; align-items: start; }
+.contact-info dl { margin: 0; }
+.contact-info dt { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 18px; }
+.contact-info dd { margin: 4px 0 0; font-weight: 600; }
+
+.prose { max-width: 760px; }
+.prose h2 { margin-top: 1.6em; font-size: 1.5rem; }
+.prose ul { padding-left: 20px; }
+.prose li { margin-bottom: 6px; }
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 900px) {
+  .values,
+  .split,
+  .contact-layout { grid-template-columns: 1fr; }
+}

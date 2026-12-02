@@ -1,0 +1,77 @@
+/* base.css — colors, fonts, reset and small helper classes.
+   Loaded on every page first. Colors are taken from the logo:
+   pine green, sand and a rusty orange. */
+
+:root {
+  --pine: #2f4a3a;
+  --pine-dark: #22382b;
+  --moss: #5f7a57;
+  --rust: #b95a28;
+  --rust-dark: #9b4a1f;
+  --sand: #f1e8d6;
+  --paper: #f7f3ec;
+  --white: #fffdf9;
+  --ink: #1e2521;
+  --muted: #646b64;
+  --line: #e3dbcc;
+  --error: #b42318;
+  --error-bg: #fdecea;
+  --success: #2e6b3f;
+  --success-bg: #e8f3e9;
+  --warn: #8a5a00;
+  --warn-bg: #fdf3dc;
+
+  --radius: 8px;
+  --shadow: 0 10px 30px -12px rgba(30, 37, 33, 0.25);
+  --font-head: "Bitter", Georgia, serif;
+  --font-body: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+main { flex: 1; }
+
+img { max-width: 100%; display: block; }
+
+[hidden] { display: none !important; }
+
+a { color: var(--pine); }
+a:hover { color: var(--rust); }
+
+h1, h2, h3, h4 {
+  font-family: var(--font-head);
+  line-height: 1.2;
+  margin: 0 0 0.5em;
+  color: var(--ink);
+}
+h1 { font-size: clamp(2rem, 4.5vw, 3.2rem); font-weight: 700; }
+h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 600; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+
+p { margin: 0 0 1em; }
+
+.muted { color: var(--muted); }
+.small { font-size: 0.9rem; }
+.no-margin { margin: 0; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+}
