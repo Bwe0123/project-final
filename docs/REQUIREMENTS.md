@@ -1,93 +1,93 @@
-# End-term requirements → where they are in Tropa
+# Требования итогового задания → где они в Tropa
 
-Every requirement of the end-term task, where it is implemented and how to show it.
+Каждое требование итогового задания, где оно реализовано и как это показать.
 
-## 1. Website structure and functionality
+## 1. Структура и функциональность сайта
 
-| Requirement | Where / how to show |
+| Требование | Где / как показать |
 |---|---|
-| Complete, fully functional website | 14 static pages + 404 page; every page loads its data from the PHP JSON API and the PostgreSQL database |
-| At least 8–10 connected pages | Home, Adventures (catalog), Details, Booking, Confirmation, Find my trip, About, Contact, Privacy & terms, Login, Register, Forgot password, My profile, Admin panel (7 sections) |
-| Consistent navigation, header, main, footer | one layout for all pages, built by `frontend/js/components/layout.js` (header and footer) |
-| Unified design, responsive layout | `frontend/css/base.css` (colours as variables) → `layout.css` → `components.css` → `pages/*.css`; breakpoints 1080 / 900 / 640 px; burger menu |
-| Search, filtering, sorting, pagination | Catalog: text search + activity + difficulty + max price + month, 6 sort orders, pages of 6 — done in SQL (`AdventureRepository::search`), shown without reload. Admin: user search, booking search + status filter |
-| User and administrator interfaces with different permissions | guest / user / admin menus are built in `layout.js` from `GET /api/me`; `profile.html` for users, `admin.html` for admins only (client guards); every API call checks the role on the server |
+| Полный, полностью работающий сайт | 14 статичных страниц + страница 404; каждая страница загружает данные из JSON API на PHP и базы данных PostgreSQL |
+| Не менее 8–10 связанных страниц | Главная, Adventures (каталог), Details, Booking, Confirmation, Find my trip, About, Contact, Privacy & terms, Login, Register, Forgot password, My profile, Admin panel (7 разделов) |
+| Единые навигация, header, main, footer | один шаблон для всех страниц, его строит `frontend/js/components/layout.js` (шапка и подвал) |
+| Единый дизайн, адаптивная вёрстка | `frontend/css/base.css` (цвета как переменные) → `layout.css` → `components.css` → `pages/*.css`; точки 1080 / 900 / 640 px; бургер-меню |
+| Поиск, фильтрация, сортировка, пагинация | Каталог: текстовый поиск + активность + сложность + макс. цена + месяц, 6 вариантов сортировки, страницы по 6 — выполняется в SQL (`AdventureRepository::search`), показывается без перезагрузки. Админка: поиск пользователей, поиск броней + фильтр по статусу |
+| Интерфейсы пользователя и администратора с разными правами | меню гостя / пользователя / администратора строятся в `layout.js` из `GET /api/me`; `profile.html` для пользователей, `admin.html` только для администраторов (клиентские проверки); каждый вызов API проверяет роль на сервере |
 
-## 2. HTML and CSS
+## 2. HTML и CSS
 
-| Requirement | Where / how to show |
+| Требование | Где / как показать |
 |---|---|
-| Valid semantic HTML | `header`, `nav`, `main`, `section`, `article`, `aside`, `footer`, `dl`, `fieldset/legend`, `dialog`, `details/summary`, headings in order |
-| Consistent, reusable CSS | buttons, cards, forms, badges, tables, panels, loader, pagination in `frontend/css/components.css` |
-| Responsive design | open DevTools device toolbar; grids collapse to 1 column, the admin side menu becomes a scrollable bar |
-| Accessible forms, labels, buttons, navigation | every input has a `<label>`; errors are linked with `aria-invalid`; `role="alert"` / `aria-live` for messages; "Skip to content" link; visible focus outline; `aria-current` in menus; `aria-pressed` on ♥ Save |
-| Images, tables, lists | photos with `alt`, `loading="lazy"`; tables in `.table-wrap` (scroll on phones); lists for includes, reviews, saved trips |
+| Валидный семантический HTML | `header`, `nav`, `main`, `section`, `article`, `aside`, `footer`, `dl`, `fieldset/legend`, `dialog`, `details/summary`, заголовки по порядку |
+| Единый, переиспользуемый CSS | кнопки, карточки, формы, значки, таблицы, панели, индикатор загрузки, пагинация в `frontend/css/components.css` |
+| Адаптивный дизайн | откройте панель устройств в DevTools; сетки сворачиваются в 1 колонку, боковое меню админки становится прокручиваемой полосой |
+| Доступные формы, подписи, кнопки, навигация | у каждого поля есть `<label>`; ошибки связаны через `aria-invalid`; `role="alert"` / `aria-live` для сообщений; ссылка «Skip to content»; видимый контур фокуса; `aria-current` в меню; `aria-pressed` на ♥ Save |
+| Изображения, таблицы, списки | фото с `alt`, `loading="lazy"`; таблицы в `.table-wrap` (прокрутка на телефонах); списки для «что включено», отзывов, сохранённых поездок |
 
 ## 3. PHP
 
-| Requirement | Where / how to show |
+| Требование | Где / как показать |
 |---|---|
-| Registration, login, logout, profile management | `AccountController` + `AccountService`; pages `register.html`, `login.html`, `profile.html` (edit name, email, phone, birth date, photo, password) |
-| Server-side validation and error handling | `backend/app/Core/Validator.php` (every field, with the field name in the error); `backend/app/Core/ErrorHandler.php` |
-| Dynamic content from the database | Home (numbers, categories, popular trips), Details (trip, similar trips), Catalog filters, Booking summary, Confirmation, Admin reports — rendered by PHP; the rest through the JSON API |
-| Complete CRUD for the main entities | **Adventures**: create / read / update / delete (admin). **Bookings**: create, read, cancel, status update. **Reviews**: create / read / update / delete. **Users**: register, read, update profile, change role, delete. **Messages**: create, read, mark read, delete. **Favorites**: add / list / remove |
-| Session management and role-based access control | `backend/app/Core/Session.php`, `backend/app/Core/Auth.php` (`requireUser`, `requireAdmin`); client page guards in `frontend/js/core/auth.js` |
-| Business logic specific to the project | `BookingService` (price, season, free places per date, status rules, 48-hour cancellation), `ReviewService` (only after a completed trip), the recommendation quiz |
-| Invalid requests and database errors | 400 / 401 / 403 / 404 / 405 / 409 / 413 / 429 as JSON; PostgreSQL errors → 409 / 400 / 503 (`ErrorHandler::fromDatabaseError`) |
+| Регистрация, вход, выход, управление профилем | `AccountController` + `AccountService`; страницы `register.html`, `login.html`, `profile.html` (правка имени, почты, телефона, даты рождения, фото, пароля) |
+| Серверная валидация и обработка ошибок | `backend/app/Core/Validator.php` (каждое поле, в ошибке указано имя поля); `backend/app/Core/ErrorHandler.php` |
+| Динамическое содержимое из базы данных | Главная (цифры, категории, популярные поездки), Details (поездка, похожие поездки), фильтры каталога, сводка бронирования, Confirmation, отчёты админки — всё приходит из JSON API |
+| Полный CRUD для основных сущностей | **Adventures**: создание / чтение / изменение / удаление (админ). **Bookings**: создание, чтение, отмена, смена статуса. **Reviews**: создание / чтение / изменение / удаление. **Users**: регистрация, чтение, правка профиля, смена роли, удаление. **Messages**: создание, чтение, отметка «прочитано», удаление. **Favorites**: добавление / список / удаление |
+| Управление сессиями и ролевой доступ | `backend/app/Core/Session.php`, `backend/app/Core/Auth.php` (`requireUser`, `requireAdmin`); клиентские проверки страниц в `frontend/js/core/auth.js` |
+| Бизнес-логика, специфичная для проекта | `BookingService` (цена, сезон, свободные места на дату, правила статусов, отмена за 48 часов), `ReviewService` (только после завершённой поездки), квиз-рекомендации |
+| Некорректные запросы и ошибки базы данных | 400 / 401 / 403 / 404 / 405 / 409 / 413 / 429 в виде JSON; ошибки PostgreSQL → 409 / 400 / 503 (`ErrorHandler::fromDatabaseError`) |
 
-## 4. Database and advanced SQL
+## 4. База данных и продвинутый SQL
 
-| Requirement | Where / how to show |
+| Требование | Где / как показать |
 |---|---|
-| At least 8 related tables | **13 tables** — [DATABASE.md](DATABASE.md), ER diagram |
-| PK, FK, relationships, integrity constraints | `backend/database/schema.sql`: primary keys, foreign keys with CASCADE / SET NULL / RESTRICT, UNIQUE, CHECK |
-| Realistic test data | `backend/database/seed.sql`: 12 users, 13 real routes, 41 bookings over 2026–2027, 25 reviews |
-| INSERT, SELECT, UPDATE, DELETE | Part 1 of `backend/database/queries.sql`; all repositories |
-| ≥ 8 non-trivial queries (JOIN, LEFT JOIN, subqueries, aggregates, GROUP BY/HAVING, filters, dates, reports) | **14 queries** — [SQL_QUERIES.md](SQL_QUERIES.md) has a coverage table |
-| ≥ 3 queries with several tables + aggregates | Q1, Q5, Q7, Q9, Q10, Q11, Q13 |
-| Transaction | booking, status change, cancellation, saving an adventure, password reset, demo reset — [DATABASE.md §6](DATABASE.md#6-transactions) |
-| Results displayed in the application | Admin → Dashboard and Reports, catalog, details page, admin users table |
+| Не менее 8 связанных таблиц | **13 таблиц** — [DATABASE.md](DATABASE.md), ER-диаграмма |
+| PK, FK, связи, ограничения целостности | `backend/database/schema.sql`: первичные ключи, внешние ключи с CASCADE / SET NULL / RESTRICT, UNIQUE, CHECK |
+| Реалистичные тестовые данные | `backend/database/seed.sql`: 12 пользователей, 13 реальных маршрутов, 41 бронь за 2026–2027, 25 отзывов |
+| INSERT, SELECT, UPDATE, DELETE | Часть 1 `backend/database/queries.sql`; все репозитории |
+| ≥ 8 нетривиальных запросов (JOIN, LEFT JOIN, подзапросы, агрегаты, GROUP BY/HAVING, фильтры, даты, отчёты) | **14 запросов** — в [SQL_QUERIES.md](SQL_QUERIES.md) есть таблица покрытия |
+| ≥ 3 запросов с несколькими таблицами + агрегатами | Q1, Q5, Q7, Q9, Q10, Q11, Q13 |
+| Транзакция | бронирование, смена статуса, отмена, сохранение поездки, сброс пароля, сброс демо-данных — [DATABASE.md](DATABASE.md) |
+| Результаты показаны в приложении | Admin → Dashboard и Reports, каталог, страница деталей, таблица пользователей в админке |
 
-## 5. JavaScript, DOM and events
+## 5. JavaScript, DOM и события
 
-| Requirement | Where / how to show |
+| Требование | Где / как показать |
 |---|---|
-| At least 3 functional JavaScript features | 1) catalog search / filters / pages, 2) recommendation quiz, 3) booking form with live price and free places, 4) reviews, 5) ♥ Save, 6) admin CRUD dialog, 7) profile editing with photo resize |
-| DOM manipulation | cards, tables, review list, pagination built from JSON; removing a saved trip removes its row; toasts |
-| Event handling | `submit`, `input` (debounced search), `change` (selects, checkboxes, status selects), `click` with event delegation, `hashchange` (admin sections), `keydown` (Escape closes the menu) |
-| Client-side form validation | `frontend/js/core/validation.js` — rules per field, live validation on blur / input, messages under the fields |
-| Dynamic search / filter / sort without reload | catalog (`frontend/js/pages/adventures.js`), admin users and bookings search |
-| Success, error messages, confirmation dialogs | toasts, form alerts, `confirm()` before cancelling / deleting / resetting |
-| Works with the real data | everything comes from PostgreSQL through the API |
+| Не менее 3 функциональных возможностей на JavaScript | 1) поиск / фильтры / страницы каталога, 2) квиз-рекомендации, 3) форма бронирования с ценой и свободными местами в реальном времени, 4) отзывы, 5) ♥ Save, 6) диалог CRUD в админке, 7) правка профиля с уменьшением фото |
+| Работа с DOM | карточки, таблицы, список отзывов, пагинация строятся из JSON; удаление сохранённой поездки убирает её строку; уведомления |
+| Обработка событий | `submit`, `input` (поиск с задержкой), `change` (select, чекбоксы, выбор статуса), `click` с делегированием событий, `hashchange` (разделы админки), `keydown` (Escape закрывает меню) |
+| Клиентская валидация форм | `frontend/js/core/validation.js` — правила по полям, проверка на лету при blur / input, сообщения под полями |
+| Динамический поиск / фильтр / сортировка без перезагрузки | каталог (`frontend/js/pages/adventures.js`), поиск пользователей и броней в админке |
+| Сообщения об успехе, ошибках, диалоги подтверждения | уведомления, предупреждения форм, `confirm()` перед отменой / удалением / сбросом |
+| Работает с реальными данными | всё приходит из PostgreSQL через API |
 
-## 6. AJAX, JSON and web services
+## 6. AJAX, JSON и веб-сервисы
 
-| Requirement | Where / how to show |
+| Требование | Где / как показать |
 |---|---|
-| ≥ 2 asynchronous operations with Fetch | every API call in `frontend/js/core/api.js` uses `fetch` — 42 endpoints |
-| Data exchange PHP ↔ JS in JSON | request bodies and answers are JSON (`Request::readJsonBody`, `Response::json`) |
-| ≥ 1 PHP endpoint returning structured JSON | e.g. `GET /api/adventures/search` → `{items, total, page, perPage, pages}`; `GET /api/admin/stats`; full list in `backend/app/routes.php` |
-| Loading indicators, success, empty results, errors | `frontend/js/components/loader.js`: spinner, empty note, error with "Try again" — catalog, reviews, saved trips, admin tables |
-| Part of the page updates without reloading | adding a review updates the list and the average; ♥ Save; catalog pages; admin status changes refresh the table and the dashboard |
+| ≥ 2 асинхронных операций с Fetch | каждый вызов API в `frontend/js/core/api.js` использует `fetch` — 42 эндпоинта |
+| Обмен данными PHP ↔ JS в JSON | тела запросов и ответы — JSON (`Request::readJsonBody`, `Response::json`) |
+| ≥ 1 эндпоинта PHP, возвращающего структурированный JSON | например `GET /api/adventures/search` → `{items, total, page, perPage, pages}`; `GET /api/admin/stats`; полный список в `backend/app/routes.php` |
+| Индикаторы загрузки, успех, пустые результаты, ошибки | `frontend/js/components/loader.js`: индикатор, заметка «пусто», ошибка с «Try again» — каталог, отзывы, сохранённые поездки, таблицы админки |
+| Часть страницы обновляется без перезагрузки | добавление отзыва обновляет список и среднюю оценку; ♥ Save; страницы каталога; смена статуса в админке обновляет таблицу и дашборд |
 
-## 7. Web security
+## 7. Веб-безопасность
 
-See [SECURITY.md](SECURITY.md) — prepared statements, bcrypt, validation, XSS escaping, CSRF tokens,
-server-side permission checks, other users' data → 404, session settings, logout, login throttling,
-private files. Tested by TC-07, TC-15, TC-16, TC-18, TC-19, TC-22, TC-24.
+См. [SECURITY.md](SECURITY.md) — подготовленные запросы, bcrypt, валидация, экранирование от XSS, токены CSRF,
+проверки прав на сервере, чужие данные → 404, настройки сессии, выход, ограничение попыток входа,
+закрытые файлы. Проверяется тестами TC-07, TC-15, TC-16, TC-18, TC-19, TC-22, TC-24.
 
-## 8. Testing and error handling
+## 8. Тестирование и обработка ошибок
 
-See [TESTING.md](TESTING.md) — 25 automated test cases (valid, invalid, missing, boundary, permissions),
-5 explained edge cases, a manual checklist. Run: `php backend/tests/run-tests.php`.
+См. [TESTING.md](TESTING.md) — 25 автоматических тест-кейсов (корректные, некорректные, отсутствующие данные, граничные случаи, права доступа),
+5 разобранных пограничных ситуаций, ручной чек-лист. Запуск: `php backend/tests/run-tests.php`.
 
-## 9. Deployment and submission
+## 9. Развёртывание и сдача
 
-| Requirement | Where |
+| Требование | Где |
 |---|---|
-| Complete source code | this repository: `backend/` (PHP API, SQL) and `frontend/` (static HTML, CSS, JS) |
-| Database schema, test data, migration scripts | `backend/database/schema.sql`, `seed.sql`, `setup.php`, `queries.sql` |
-| Images, assets, libraries | `frontend/images/`; fonts from Google Fonts; no other libraries |
-| Deployed website + database | instructions in [DEPLOYMENT.md](DEPLOYMENT.md) (local, Docker, frontend on Vercel + backend on Render) |
-| Setup instructions and test accounts | [README.md](../README.md) |
-| Repository / development history | put the folder in a git repository and commit by features (see README) |
+| Полный исходный код | этот репозиторий: `backend/` (PHP API, SQL) и `frontend/` (статичные HTML, CSS, JS) |
+| Схема базы данных, тестовые данные, скрипты миграции | `backend/database/schema.sql`, `seed.sql`, `setup.php`, `queries.sql` |
+| Изображения, ресурсы, библиотеки | `frontend/images/`; шрифты из Google Fonts; других библиотек нет |
+| Развёрнутый сайт + база данных | инструкции в [DEPLOYMENT.md](DEPLOYMENT.md) (локально, Docker, фронтенд на Vercel + бэкенд на Render) |
+| Инструкции по установке и тестовые аккаунты | [README.md](../README.md) |
+| Репозиторий / история разработки | поместите папку в git-репозиторий и делайте коммиты по функциям (см. README) |

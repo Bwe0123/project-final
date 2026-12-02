@@ -1,203 +1,203 @@
-# Business rules
+# Бизнес-правила
 
-The rules of the product in one place: who can do what, how a booking works, how the match score is
-counted. Each rule says **where it is enforced**, because the browser is never trusted: every rule
-lives on the server, and the JavaScript only repeats it to give a faster answer.
+Правила продукта в одном месте: кто что может делать, как работает бронирование, как считается процент совпадения.
+Для каждого правила указано, **где оно проверяется**, потому что браузеру никогда не доверяют: каждое правило
+живёт на сервере, а JavaScript лишь повторяет его, чтобы быстрее ответить пользователю.
 
-## 1. Roles and permissions
+## 1. Роли и права
 
-There are three kinds of visitor. The role is stored in `users.role` (`user` / `admin`) and read from
-the database on **every** request, so a changed role works immediately.
+Посетителей три вида. Роль хранится в `users.role` (`user` / `admin`) и читается из базы
+при **каждом** запросе, поэтому смена роли действует сразу.
 
-| Action | Guest | User | Admin |
+| Действие | Гость | Пользователь | Админ |
 |---|:---:|:---:|:---:|
-| Browse the catalog, trip details, reviews, About, Contact | ✓ | ✓ | ✓ |
-| Take the "Find my trip" quiz (results shown instantly) | ✓ | ✓ | ✓ |
-| Send a message through the contact form | ✓ | ✓ | ✓ |
-| Register, log in, reset a password | ✓ | — | — |
-| Save the quiz answers to the profile | — | ✓ | ✓ |
-| Save trips (♥), edit own profile | — | ✓ | ✓ |
-| Book a trip, see and cancel **own** bookings | — | ✓ | ✓ |
-| Write / edit / delete **own** review (after a completed trip) | — | ✓ | ✓ |
-| See **any** booking | — | — | ✓ |
-| Delete **any** review (moderation; admins cannot edit reviews) | — | — | ✓ |
-| Create / edit / delete trips | — | — | ✓ |
-| Change booking status, manage users and messages, see reports, reset demo data | — | — | ✓ |
+| Смотреть каталог, страницу поездки, отзывы, About, Contact | ✓ | ✓ | ✓ |
+| Пройти квиз «Find my trip» (результат показывается сразу) | ✓ | ✓ | ✓ |
+| Отправить сообщение через форму контактов | ✓ | ✓ | ✓ |
+| Зарегистрироваться, войти, сбросить пароль | ✓ | — | — |
+| Сохранить ответы квиза в профиле | — | ✓ | ✓ |
+| Сохранять поездки (♥), править свой профиль | — | ✓ | ✓ |
+| Забронировать поездку, видеть и отменять **свои** брони | — | ✓ | ✓ |
+| Писать / править / удалять **свой** отзыв (после завершённой поездки) | — | ✓ | ✓ |
+| Видеть **любую** бронь | — | — | ✓ |
+| Удалять **любой** отзыв (модерация; админы не могут редактировать отзывы) | — | — | ✓ |
+| Создавать / править / удалять поездки | — | — | ✓ |
+| Менять статус брони, управлять пользователями и сообщениями, смотреть отчёты, сбрасывать демо-данные | — | — | ✓ |
 
-**Enforcement:** `Auth::requireUser()` (401) and `Auth::requireAdmin()` (403) are the first line of
-each protected controller method of the API. The static pages also send guests away (`requirePageUser()` / `requirePageAdmin()` in
-`frontend/js/core/auth.js`) and the menu is built per role, but hiding a link is never the protection.
-**Tests:** TC-09, TC-15, TC-16.
+**Проверка:** `Auth::requireUser()` (401) и `Auth::requireAdmin()` (403) стоят первой строкой
+в каждом защищённом методе контроллера API. Статические страницы тоже отправляют гостей прочь (`requirePageUser()` / `requirePageAdmin()` в
+`frontend/js/core/auth.js`), а меню строится по роли, но скрытая ссылка никогда не является защитой.
+**Тесты:** TC-09, TC-15, TC-16.
 
-Two safety rules for administrators: an admin **cannot change the role** or **delete the account of
-themselves** (so the last admin can't lock everyone out) — TC-21. To make the first admin use
+Два правила безопасности для администраторов: админ **не может менять роль** и **удалять аккаунт
+самому себе** (чтобы последний админ не мог запереть всех) — TC-21. Чтобы сделать первого админа, используйте
 `php backend/database/make-admin.php <email>`.
 
-## 2. Accounts
+## 2. Аккаунты
 
-| Rule | Value | Where |
+| Правило | Значение | Где |
 |---|---|---|
-| Email | unique in any letter case; stored lower-case | `users_email_unique ON lower(email)`, `Validator::email()` |
-| Password | ≥ 8 characters, letters **and** digits; stored as a bcrypt hash | `Validator::password()`, `AccountService` |
-| Phone | Kazakhstan mobile: `+7 7xx xxx xx xx` or `8 7xx …` | `Validator::optionalPhone()` |
-| Age | 14 – 110 years, if a birth date is given | `Validator::optionalBirthDate()` |
-| Wrong password | 5 in a row → login locked for 5 minutes (per session) | `AccountService` (`MAX_FAILED_LOGINS`, `LOGIN_LOCK_SECONDS`) |
-| Session | forgotten after 2 hours without activity | `Session::IDLE_TIMEOUT_SECONDS` |
-| Password reset | one-time link, valid 1 hour; the same answer for known and unknown emails | `AccountService` |
-| Deleting a user | removes their bookings, reviews, favorites, reset links; keeps their messages | foreign keys, [DATABASE.md §4](DATABASE.md#4-what-happens-on-delete-foreign-key-rules) |
+| Email | уникален без учёта регистра; хранится в нижнем регистре | `users_email_unique ON lower(email)`, `Validator::email()` |
+| Пароль | ≥ 8 символов, буквы **и** цифры; хранится как хэш bcrypt | `Validator::password()`, `AccountService` |
+| Телефон | казахстанский мобильный: `+7 7xx xxx xx xx` или `8 7xx …` | `Validator::optionalPhone()` |
+| Возраст | 14 – 110 лет, если указана дата рождения | `Validator::optionalBirthDate()` |
+| Неверный пароль | 5 раз подряд → вход блокируется на 5 минут (на сессию) | `AccountService` (`MAX_FAILED_LOGINS`, `LOGIN_LOCK_SECONDS`) |
+| Сессия | забывается через 2 часа без активности | `Session::IDLE_TIMEOUT_SECONDS` |
+| Сброс пароля | одноразовая ссылка, действует 1 час; ответ одинаков для известной и неизвестной почты | `AccountService` |
+| Удаление пользователя | удаляет его брони, отзывы, избранное, ссылки сброса; сообщения остаются | внешние ключи, [DATABASE.md §4](DATABASE.md) |
 
-## 3. Bookings
+## 3. Брони
 
-### 3.1 Creating a booking
+### 3.1 Создание брони
 
-A booking is **a date of a trip for a number of people**. Rules, checked in this order by
-`BookingService::createBooking()` inside one transaction:
+Бронь — это **дата поездки на определённое число людей**. Правила, которые
+`BookingService::createBooking()` проверяет в таком порядке внутри одной транзакции:
 
-1. The trip exists (else `404`).
-2. **Date:** tomorrow or later; at most one year ahead; the date's month is one of the months the trip runs.
-3. **Places:** every trip has `group_max` places per departure date, shared by all bookings of that
-   date (Pending, Confirmed and Completed count; Cancelled do not). `people` must not exceed what is left.
-4. The booking is saved with status `Pending`, and the first line of the status history is written.
-5. The phone is stored in the profile if the profile has none yet.
+1. Поездка существует (иначе `404`).
+2. **Дата:** завтра или позже; не дальше чем через год; месяц даты входит в месяцы, когда поездка проходит.
+3. **Места:** у каждой поездки есть `group_max` мест на дату отправления, они общие для всех броней этой
+   даты (Pending, Confirmed и Completed считаются; Cancelled — нет). `people` не должно превышать остаток.
+4. Бронь сохраняется со статусом `Pending`, и записывается первая строка истории статусов.
+5. Телефон сохраняется в профиле, если в профиле его ещё нет.
 
-Two people booking the last places at the same moment are served one after another: the trip row is
-locked with `SELECT … FOR UPDATE`. If any step fails, **nothing** is saved (TC-12).
+Два человека, бронирующие последние места в один момент, обслуживаются по очереди: строка поездки
+блокируется через `SELECT … FOR UPDATE`. Если любой шаг не удался, **ничего** не сохраняется (TC-12).
 
-### 3.2 Price
+### 3.2 Цена
 
 ```
 total = price × people
-      + (gear   ? 4 000 × people : 0)      // equipment rental, per person
-      + (pickup ? 6 000          : 0)      // transfer from the city, per group
+      + (gear   ? 4 000 × people : 0)      // аренда снаряжения, за человека
+      + (pickup ? 6 000          : 0)      // трансфер из города, за группу
 ```
 
-All amounts are tenge. The server counts the total itself (`BookingService::calculateTotal`);
-a price sent by the browser is ignored (TC-13). The trip's title and price are **copied** into the
-booking, so later price changes or deleting the trip don't change old bookings.
-The JavaScript shows the same formula live (`frontend/js/pages/booking.js`, constants in `frontend/js/data/constants.js`).
+Все суммы в тенге. Сервер сам считает итог (`BookingService::calculateTotal`);
+цена, присланная браузером, игнорируется (TC-13). Название и цена поездки **копируются** в
+бронь, поэтому последующие изменения цены или удаление поездки не меняют старые брони.
+JavaScript показывает ту же формулу на лету (`frontend/js/pages/booking.js`, константы в `frontend/js/data/constants.js`).
 
-### 3.3 Statuses
+### 3.3 Статусы
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Pending : customer books
-    Pending --> Confirmed : admin confirms
-    Pending --> Cancelled : customer or admin
-    Confirmed --> Completed : admin, on/after the trip date
-    Confirmed --> Cancelled : customer or admin
+    [*] --> Pending : клиент бронирует
+    Pending --> Confirmed : админ подтверждает
+    Pending --> Cancelled : клиент или админ
+    Confirmed --> Completed : админ, в день поездки или позже
+    Confirmed --> Cancelled : клиент или админ
     Completed --> [*]
     Cancelled --> [*]
 ```
 
-| Rule | Detail |
+| Правило | Подробности |
 |---|---|
-| Moves only forward | `Completed` and `Cancelled` are final (TC-20) |
-| `Completed` | only on or after the trip date |
-| Who | the **customer** can only cancel; the **admin** makes every other change |
-| Customer cancellation | own booking, status `Pending` or `Confirmed`, **at least 48 hours** before the trip (`FREE_CANCELLATION_DAYS = 2`). Later: "Please call the guide" |
-| History | each change is written to `booking_status_history` (old status, new status, who, when) **in the same transaction** |
-| Money in reports | revenue counts only `Confirmed` and `Completed` bookings |
+| Только вперёд | `Completed` и `Cancelled` — конечные (TC-20) |
+| `Completed` | только в день поездки или позже |
+| Кто | **клиент** может только отменить; **админ** делает все остальные изменения |
+| Отмена клиентом | своя бронь, статус `Pending` или `Confirmed`, **не позже чем за 48 часов** до поездки (`FREE_CANCELLATION_DAYS = 2`). Позже: «Please call the guide» |
+| История | каждое изменение записывается в `booking_status_history` (старый статус, новый статус, кто, когда) **в той же транзакции** |
+| Деньги в отчётах | выручка учитывает только брони `Confirmed` и `Completed` |
 
-## 4. Reviews
+## 4. Отзывы
 
-* You can review a trip **only after you completed it** (a `Completed` booking of that trip) → otherwise `403` (TC-17).
-* One review per person per trip (`UNIQUE (user_id, adventure_id)`) → a second one is `409`; edit instead.
-* Rating 1 – 5 stars, comment 10 – 1 000 characters.
-* Author: edit and delete. Admin: delete only. Someone else's review answers `404`.
-* A trip's `rating` is the average of its reviews, rounded to one decimal; `null` without reviews.
+* Оставить отзыв о поездке можно **только после её завершения** (бронь этой поездки в статусе `Completed`) → иначе `403` (TC-17).
+* Один отзыв на человека на поездку (`UNIQUE (user_id, adventure_id)`) → второй даёт `409`; вместо этого отредактируйте первый.
+* Оценка 1 – 5 звёзд, комментарий 10 – 1 000 символов.
+* Автор: правка и удаление. Админ: только удаление. Чужой отзыв отвечает `404`.
+* `rating` поездки — это среднее по её отзывам, округлённое до десятых; `null`, если отзывов нет.
 
-## 5. Recommendation algorithm ("Find my trip")
+## 5. Алгоритм рекомендаций («Find my trip»)
 
-The main feature. It runs **in the browser** ([`frontend/js/services/recommendation.js`](../frontend/js/services/recommendation.js)):
-the quiz page loads all adventures once (`GET /adventures`), scores every one of them and shows the
-results at once, without a request per answer. The pure logic has no HTML.
+Главная функция. Она работает **в браузере** ([`frontend/js/services/recommendation.js`](../frontend/js/services/recommendation.js)):
+страница квиза один раз загружает все поездки (`GET /adventures`), оценивает каждую и показывает
+результат сразу, без запроса на каждый ответ. Чистая логика не содержит HTML.
 
-### 5.1 The quiz
+### 5.1 Квиз
 
-| Question | Field | Values |
+| Вопрос | Поле | Значения |
 |---|---|---|
-| Which activities do you like? | `interests` | one or more of the 7 categories |
-| Your fitness level | `level` | `easy` · `moderate` · `hard` |
-| Budget per person | `budget` | 5 000 – 120 000 ₸ |
-| How long? | `length` | `day` (1 day) · `weekend` (2–3 days) · `long` (3+ days) |
-| When? | `month` | 1 – 12 |
-| Who is going? | `company` | `solo` · `couple` · `friends` · `family` |
+| Какие активности вам нравятся? | `interests` | одна или несколько из 7 категорий |
+| Ваш уровень подготовки | `level` | `easy` · `moderate` · `hard` |
+| Бюджет на человека | `budget` | 5 000 – 120 000 ₸ |
+| Как надолго? | `length` | `day` (1 день) · `weekend` (2–3 дня) · `long` (3+ дня) |
+| Когда? | `month` | 1 – 12 |
+| С кем едете? | `company` | `solo` · `couple` · `friends` · `family` |
 
-Logged-in users' answers are saved (`PUT /api/me/preferences`) and used on the home page for
-"personal picks" and to pre-fill the quiz next time.
+Ответы вошедших пользователей сохраняются (`PUT /api/me/preferences`) и используются на главной странице для
+«личных подборок» и чтобы заполнить квиз в следующий раз.
 
-### 5.2 Scoring — 100 points
+### 5.2 Подсчёт — 100 баллов
 
-Each trip is checked against the answers. Every check gives points and a short reason shown on the card.
+Каждая поездка проверяется по ответам. Каждая проверка даёт баллы и короткую причину, которая показывается на карточке.
 
-| Check | Condition | Points |
+| Проверка | Условие | Баллы |
 |---|---|---:|
-| **Activity** (max 35) | trip's category is among the picked ones | 35 |
-| | otherwise | 0 |
-| **Difficulty** (max 20) | same as the user's level | 20 |
-| | easier than the user's level | 13 |
-| | one step harder | 6 |
-| | two steps harder | 0 |
-| **Budget** (max 20) | price ≤ budget | 20 |
-| | over budget by up to 15 % of the budget | 8 |
-| | over by more | 0 |
-| **Trip length** (max 10) | days inside the chosen range | 10 |
-| | one day outside the range | 5 |
-| | further away | 0 |
-| **Season** (max 10) | trip runs in the chosen month | 10 |
-| | trip does **not** run that month | **−30** |
-| **Group** (max 5) | trip suits the chosen group | 5 |
-| | otherwise | 0 |
+| **Активность** (макс. 35) | категория поездки входит в выбранные | 35 |
+| | иначе | 0 |
+| **Сложность** (макс. 20) | совпадает с уровнем пользователя | 20 |
+| | легче уровня пользователя | 13 |
+| | на одну ступень сложнее | 6 |
+| | на две ступени сложнее | 0 |
+| **Бюджет** (макс. 20) | цена ≤ бюджета | 20 |
+| | выше бюджета не более чем на 15 % бюджета | 8 |
+| | выше больше чем на это | 0 |
+| **Длительность** (макс. 10) | дни внутри выбранного диапазона | 10 |
+| | на один день вне диапазона | 5 |
+| | дальше | 0 |
+| **Сезон** (макс. 10) | поездка проходит в выбранном месяце | 10 |
+| | поездка **не** проходит в этом месяце | **−30** |
+| **Группа** (макс. 5) | поездка подходит выбранной группе | 5 |
+| | иначе | 0 |
 
-`percent = clamp(sum of points, 0, 100)`. Trips are sorted by `percent`, ties by rating (higher first).
-The season penalty is deliberately harsh: a trip you cannot go on in your month sinks to the bottom.
+`percent = clamp(сумма баллов, 0, 100)`. Поездки сортируются по `percent`, при равенстве — по рейтингу (выше первым).
+Штраф за сезон намеренно жёсткий: поездка, на которую нельзя поехать в ваш месяц, уходит в самый низ.
 
-Reasons are sorted good → ok → bad and printed on the card ("Fits your budget", "Doesn't run in July
-(Dec–Mar)"). Labels: **≥ 80 %** "Great match" · **≥ 60 %** "Good match" · otherwise "Worth a look".
-The quiz result page shows only trips with `MIN_MATCH_TO_SHOW = 45` % or more (best first, at most 6; the home page shows the top 3 as personal picks).
-If **nothing** reaches 45 %, it says "Nothing fits perfectly" and shows the 3 closest trips anyway.
+Причины сортируются от хороших к плохим (good → ok → bad) и печатаются на карточке («Fits your budget», «Doesn't run in July
+(Dec–Mar)»). Метки: **≥ 80 %** «Great match» · **≥ 60 %** «Good match» · иначе «Worth a look».
+Страница результатов квиза показывает только поездки с `MIN_MATCH_TO_SHOW = 45` % и выше (лучшие первыми, не больше 6; на главной показываются 3 лучшие как личные подборки).
+Если **ничего** не дотягивает до 45 %, пишется «Nothing fits perfectly» и всё равно показываются 3 ближайшие поездки.
 
-**Worked example.** Answers: hiking, moderate, 20 000 ₸, weekend, July, friends. Trip: *Big Almaty Lake
-sunrise hike* (trip id 3) — hiking, moderate, 14 000 ₸, 1 day, runs May–October, suits solo, couple and friends.
-Activity 35 + difficulty 20 + budget 20 + length 0 (1 day is outside 2–3) + season 10 + group 5 = **90 % — Great match**.
+**Разобранный пример.** Ответы: hiking, moderate, 20 000 ₸, weekend, июль, friends. Поездка: *Big Almaty Lake
+sunrise hike* (поездка с id 3) — hiking, moderate, 14 000 ₸, 1 день, проходит с мая по октябрь, подходит solo, couple и friends.
+Активность 35 + сложность 20 + бюджет 20 + длительность 0 (1 день вне диапазона 2–3) + сезон 10 + группа 5 = **90 % — Great match**.
 
-## 6. Search, filtering and sorting (catalog)
+## 6. Поиск, фильтры и сортировка (каталог)
 
-Done by the server in SQL (`AdventureRepository::search`), shown without reloading the page.
-Parameters and their limits: [API.md §5.2](API.md#52-adventures). The six sort orders:
+Выполняется сервером в SQL (`AdventureRepository::search`), показывается без перезагрузки страницы.
+Параметры и их лимиты: [API.md §5.2](API.md). Шесть вариантов сортировки:
 
-| `sort` | Order |
+| `sort` | Порядок |
 |---|---|
-| `rating` | best average rating, then most reviews |
-| `price-asc` / `price-desc` | cheapest / most expensive first |
-| `days` | shortest first, then cheapest |
-| `popular` | most non-cancelled bookings first |
-| `newest` | most recently added first |
+| `rating` | лучший средний рейтинг, затем больше отзывов |
+| `price-asc` / `price-desc` | сначала самые дешёвые / самые дорогие |
+| `days` | сначала самые короткие, затем самые дешёвые |
+| `popular` | сначала с наибольшим числом неотменённых броней |
+| `newest` | сначала добавленные недавно |
 
-The sort name picks one of **fixed** ORDER BY texts from a list; the browser's value is never glued into the SQL.
-"Similar trips" on the details page: the same category first, then the best rated.
+Название сортировки выбирает один из **фиксированных** текстов ORDER BY из списка; значение из браузера никогда не вставляется в SQL.
+«Похожие поездки» на странице поездки: сначала та же категория, затем лучше всего оценённые.
 
-## 7. Admin reports
+## 7. Отчёты админа
 
-Loaded from `GET /api/admin/reports` and shown in the Reports section of `admin.html` for a chosen period (`?from=YYYY-MM-DD&to=YYYY-MM-DD`, default:
-the current year; start after end → error message). Every report is one SQL query — see
-[SQL_QUERIES.md](SQL_QUERIES.md): monthly bookings and revenue (Q8), top trips by revenue (Q9),
-performance per activity with % cancelled (Q10), customers who spent more than the average (Q11),
-trips nobody booked (Q12), regions including empty ones (Q13).
+Загружаются из `GET /api/admin/reports` и показываются в разделе Reports страницы `admin.html` за выбранный период (`?from=YYYY-MM-DD&to=YYYY-MM-DD`, по умолчанию:
+текущий год; начало позже конца → сообщение об ошибке). Каждый отчёт — один SQL-запрос, см.
+[SQL_QUERIES.md](SQL_QUERIES.md): брони и выручка по месяцам (Q8), топ поездок по выручке (Q9),
+результаты по активностям с % отмен (Q10), клиенты, потратившие больше среднего (Q11),
+поездки, которые никто не бронировал (Q12), регионы, включая пустые (Q13).
 
-## 8. Limits at a glance
+## 8. Лимиты кратко
 
-| What | Limit |
+| Что | Лимит |
 |---|---|
-| People per booking | 1 – 40 |
-| Places per departure | 1 – 40 per trip (`group_max`) |
-| Trip length | 1 – 14 days |
-| Trip price | 1 000 – 1 000 000 ₸ per person |
-| Booking horizon | tomorrow … 1 year |
-| Booking notes | 300 characters |
-| Review comment | 10 – 1 000 characters |
-| Contact message | 20 – 1 000 characters |
-| Included items per trip | 15, each ≤ 200 characters |
-| Profile photo | 500 000 characters of `data:` URL (the browser shrinks it first) |
-| Trip photo | 2 000 000 characters |
-| Catalog page size | 6 (default), up to 24 |
+| Людей в одной брони | 1 – 40 |
+| Мест на отправление | 1 – 40 на поездку (`group_max`) |
+| Длительность поездки | 1 – 14 дней |
+| Цена поездки | 1 000 – 1 000 000 ₸ с человека |
+| Горизонт брони | завтра … 1 год |
+| Заметки к брони | 300 символов |
+| Комментарий к отзыву | 10 – 1 000 символов |
+| Сообщение через контакты | 20 – 1 000 символов |
+| Пунктов «что включено» на поездку | 15, каждый ≤ 200 символов |
+| Фото профиля | 500 000 символов `data:` URL (браузер сначала уменьшает его) |
+| Фото поездки | 2 000 000 символов |
+| Размер страницы каталога | 6 (по умолчанию), до 24 |

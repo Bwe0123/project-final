@@ -1,84 +1,84 @@
-# Testing and error handling
+# Тестирование и обработка ошибок
 
-## 1. How to run the automated tests
+## 1. Как запустить автоматические тесты
 
 ```bash
-php -S localhost:8000 dev-router.php     # terminal 1 (project root): website + API
-php backend/tests/run-tests.php          # terminal 2: the tests
+php -S localhost:8000 dev-router.php     # терминал 1 (корень проекта): сайт + API
+php backend/tests/run-tests.php          # терминал 2: тесты
 ```
 
-The script ([`backend/tests/run-tests.php`](../backend/tests/run-tests.php)) sends real HTTP requests, exactly like
-the browser, and checks the status code, the message and the form field of each answer. The tests talk to the **API** (the backend); the static pages are checked by hand (§4). A few
-checks also look into the database. It creates its own test user, booking and adventure and deletes
-them at the end. Last run: **25 passed, 0 failed**.
+Скрипт ([`backend/tests/run-tests.php`](../backend/tests/run-tests.php)) отправляет настоящие HTTP-запросы, как это делает
+браузер, и проверяет код статуса, сообщение и поле формы в каждом ответе. Тесты обращаются к **API** (бэкенду); статичные страницы проверяются вручную (§4). Несколько
+проверок заглядывают и в базу данных. Скрипт создаёт собственного тестового пользователя, бронь и поездку и удаляет
+их в конце. Последний запуск: **25 пройдено, 0 провалено**.
 
-## 2. Test cases
+## 2. Тест-кейсы
 
-Type: **V** valid input · **I** invalid input · **M** missing data · **B** boundary case · **P** permissions / security
+Тип: **V** корректные данные · **I** некорректные данные · **M** отсутствующие данные · **B** граничный случай · **P** права доступа / безопасность
 
-| ID | Area | What we do | Expected result | Type |
+| ID | Область | Что делаем | Ожидаемый результат | Тип |
 |---|---|---|---|---|
-| TC-01 | Register | Register with correct data | 200; role `user`; no password hash in the answer; bcrypt hash `$2y$…` in the database | V |
-| TC-02 | Register | Empty form; email `student@`; password `short1`; password without digits; phone `12345`; birth date tomorrow; date `2026-02-30` | 400 each time, with the wrong field named (`firstName`, `email`, `password`, `phone`, `birthDate`) | I, M |
-| TC-03 | Register | The same email in CAPITAL letters | 409, field `email` | I |
-| TC-04 | Login | Wrong password; unknown email; then the right password | 401 (same message both times), then 200 and `/api/me` returns the user | V, I |
-| TC-05 | Catalog | Search "lake" sorted by price; filters hiking + easy + July | 3 results in ascending price; every result matches all three filters | V |
-| TC-06 | Catalog | 5 per page, page 3; page 0; sort `drop_table` | right number of pages and items on the last page; 400 `page`; 400 `sort` | V, B, I |
-| TC-07 | Security | Search `' OR 1=1; DROP TABLE adventures; --` | 200 with 0 results; the adventures table untouched | P |
-| TC-08 | Errors | `/api/adventures/999999`, `/api/adventures/abc`, `/api/adventures/999999/similar`, an unknown API address | 404 everywhere, as JSON `{"error": …}` | I |
-| TC-09 | Booking | Book as a guest | 401 | P |
-| TC-10 | Booking | Date today; one year + 2 days ahead; `not-a-date`; a month out of season | 400, field `date`, "This trip doesn't run in …" | B, I |
-| TC-11 | Booking | People 0; people 2.5; empty phone; terms not ticked; notes of 301 characters | 400 with fields `people`, `people`, `phone`, `agree`, `notes` | B, M |
-| TC-12 | Booking | More people than free places on a date | 409, field `people`; **no rows added** to `bookings` and `booking_status_history` (transaction) | B |
-| TC-13 | Booking | Valid booking with gear + pickup, and a fake `"total": 1` from the browser | 200; total = price × 2 + 4 000 × 2 + 6 000 (counted by the server); status Pending; first history row written | V, P |
-| TC-14 | Booking | Cancel my booking; cancel it again | 200 Cancelled; then 400 | V, B |
-| TC-15 | Permissions | Open / cancel someone else's booking; edit / delete someone else's review | 404 each time (ids can't be probed) | P |
-| TC-16 | Permissions | Customer calls admin API (stats, reports, delete adventure, change status); guest calls admin API (stats, reports) and `/api/favorites` | 403; 401 | P |
-| TC-17 | Reviews | Review a trip I haven't completed | 403 | P |
-| TC-18 | Security | Change the profile without the CSRF token | 403 | P |
-| TC-19 | Admin CRUD | Create with price 500 / no months / unknown region; create a valid one with `<script>` in the title; read it back; update; delete; read again | 400 with fields; 200 and lists saved; the title comes back unchanged as JSON text (the website shows it with `escapeHtml()`); price and months updated; deleted; 404 | V, I, P |
-| TC-20 | Business rules | Admin: Confirmed → Completed for a future trip; Completed → Pending; status `Paid` | 400; 400; 400 field `status` | I |
-| TC-21 | Admin | Admin deletes or demotes their own account | 400 both times | B |
-| TC-22 | Security | Open `config.local.php`, `database/seed.sql`, `app/Core/Database.php`, `tests/run-tests.php`, `.gitignore` on the site address | 404 for each | P |
-| TC-23 | Password reset | Ask for a link; unknown email; weak new password; set a new password; use the link again; log in | 64-char token; same "ok" for unknown email; 400; 200; 400 (works once); login works | V, I, B |
-| TC-24 | Security | 5 wrong passwords, then the right one | 429 "Too many failed attempts" | P |
-| TC-25 | Website API | `GET /api/home`; `GET /api/adventures/1/similar`; `GET /api/admin/reports` for a period, a reversed period and a bad date | numbers + popular trips + categories; up to 3 trips; all report tables; 400 (field `from`); 400 | V, I |
+| TC-01 | Регистрация | Регистрация с корректными данными | 200; роль `user`; в ответе нет хэша пароля; в базе bcrypt-хэш `$2y$…` | V |
+| TC-02 | Регистрация | Пустая форма; почта `student@`; пароль `short1`; пароль без цифр; телефон `12345`; дата рождения завтра; дата `2026-02-30` | каждый раз 400 с названием неверного поля (`firstName`, `email`, `password`, `phone`, `birthDate`) | I, M |
+| TC-03 | Регистрация | Та же почта ЗАГЛАВНЫМИ буквами | 409, поле `email` | I |
+| TC-04 | Вход | Неверный пароль; неизвестная почта; затем верный пароль | 401 (оба раза одно и то же сообщение), затем 200, и `/api/me` возвращает пользователя | V, I |
+| TC-05 | Каталог | Поиск «lake» с сортировкой по цене; фильтры hiking + easy + июль | 3 результата по возрастанию цены; каждый результат подходит под все три фильтра | V |
+| TC-06 | Каталог | По 5 на страницу, страница 3; страница 0; сортировка `drop_table` | верное число страниц и элементов на последней странице; 400 `page`; 400 `sort` | V, B, I |
+| TC-07 | Безопасность | Поиск `' OR 1=1; DROP TABLE adventures; --` | 200 с 0 результатов; таблица adventures не тронута | P |
+| TC-08 | Ошибки | `/api/adventures/999999`, `/api/adventures/abc`, `/api/adventures/999999/similar`, неизвестный адрес API | везде 404, в виде JSON `{"error": …}` | I |
+| TC-09 | Бронирование | Бронь от гостя | 401 | P |
+| TC-10 | Бронирование | Сегодняшняя дата; на год и 2 дня вперёд; `not-a-date`; месяц вне сезона | 400, поле `date`, «This trip doesn't run in …» | B, I |
+| TC-11 | Бронирование | Людей 0; людей 2.5; пустой телефон; условия не отмечены; заметки из 301 символа | 400 с полями `people`, `people`, `phone`, `agree`, `notes` | B, M |
+| TC-12 | Бронирование | Больше людей, чем свободных мест на дату | 409, поле `people`; **ни одной строки не добавлено** в `bookings` и `booking_status_history` (транзакция) | B |
+| TC-13 | Бронирование | Корректная бронь со снаряжением + трансфером и поддельный `"total": 1` из браузера | 200; итог = цена × 2 + 4 000 × 2 + 6 000 (считает сервер); статус Pending; записана первая строка истории | V, P |
+| TC-14 | Бронирование | Отменить мою бронь; отменить её ещё раз | 200 Cancelled; затем 400 | V, B |
+| TC-15 | Права | Открыть / отменить чужую бронь; изменить / удалить чужой отзыв | каждый раз 404 (идентификаторы нельзя подбирать) | P |
+| TC-16 | Права | Клиент вызывает админский API (stats, reports, удаление поездки, смена статуса); гость вызывает админский API (stats, reports) и `/api/favorites` | 403; 401 | P |
+| TC-17 | Отзывы | Отзыв на поездку, которую я не завершил | 403 | P |
+| TC-18 | Безопасность | Изменить профиль без токена CSRF | 403 | P |
+| TC-19 | CRUD админа | Создать с ценой 500 / без месяцев / с неизвестным регионом; создать корректную с `<script>` в названии; прочитать обратно; изменить; удалить; прочитать снова | 400 с полями; 200 и списки сохранены; название возвращается без изменений как текст JSON (сайт показывает его через `escapeHtml()`); цена и месяцы обновлены; удалено; 404 | V, I, P |
+| TC-20 | Бизнес-правила | Админ: Confirmed → Completed для будущей поездки; Completed → Pending; статус `Paid` | 400; 400; 400 поле `status` | I |
+| TC-21 | Админ | Админ удаляет или понижает собственный аккаунт | оба раза 400 | B |
+| TC-22 | Безопасность | Открыть `config.local.php`, `database/seed.sql`, `app/Core/Database.php`, `tests/run-tests.php`, `.gitignore` по адресу сайта | для каждого 404 | P |
+| TC-23 | Сброс пароля | Запросить ссылку; неизвестная почта; слабый новый пароль; задать новый пароль; использовать ссылку ещё раз; войти | токен из 64 символов; одинаковое «ok» для неизвестной почты; 400; 200; 400 (работает один раз); вход работает | V, I, B |
+| TC-24 | Безопасность | 5 неверных паролей, затем верный | 429 «Too many failed attempts» | P |
+| TC-25 | API сайта | `GET /api/home`; `GET /api/adventures/1/similar`; `GET /api/admin/reports` за период, за перевёрнутый период и с неверной датой | цифры + популярные поездки + категории; до 3 поездок; все таблицы отчётов; 400 (поле `from`); 400 | V, I |
 
-## 3. Errors and edge cases to demonstrate (and how they are handled)
+## 3. Ошибки и пограничные случаи для демонстрации (и как они обрабатываются)
 
-### 1) Two people want the last places of a departure
-*Shymbulak ski day, 9 January 2027: 6 places, 3 already booked.*
-* The booking form asks `GET /api/adventures/4/availability?date=2027-01-09` and shows
-  **"3 of 6 places left"**; typing 4 people shows "Only 3 places are left on this date".
-* If someone sends the request anyway (or two people book at the same second), the server checks
-  again **inside a transaction** after `SELECT … FOR UPDATE` locks the trip row, answers **409**, and
-  nothing is saved (TC-12). The page then asks for the free places again.
+### 1) Двое хотят последние места одного отправления
+*Лыжный день на Шымбулаке, 9 января 2027: 6 мест, 3 уже забронированы.*
+* Форма бронирования запрашивает `GET /api/adventures/4/availability?date=2027-01-09` и показывает
+  **«3 of 6 places left»**; если ввести 4 человека, появится «Only 3 places are left on this date».
+* Если кто-то всё равно отправит запрос (или двое бронируют в одну секунду), сервер проверяет
+  ещё раз **внутри транзакции**, после того как `SELECT … FOR UPDATE` заблокирует строку поездки, отвечает **409**, и
+  ничего не сохраняется (TC-12). После этого страница снова запрашивает свободные места.
 
-### 2) The admin marks a future trip as Completed
-* `BookingService::assertStatusChangeAllowed()` allows only Pending → Confirmed → Completed (or → Cancelled)
-  and refuses "Completed" before the trip date: **400 "The trip hasn't happened yet, so it can't be completed"**.
-  The toast shows the message and the table goes back to the real status (TC-20).
+### 2) Администратор отмечает будущую поездку как Completed
+* `BookingService::assertStatusChangeAllowed()` разрешает только Pending → Confirmed → Completed (или → Cancelled)
+  и отказывает в «Completed» до даты поездки: **400 «The trip hasn't happened yet, so it can't be completed»**.
+  Уведомление показывает сообщение, а таблица возвращается к настоящему статусу (TC-20).
 
-### 3) A customer changes the booking number in the address
-* `GET /api/bookings/10001` for someone else's booking gives the same **404** as a booking
-  that doesn't exist, and `pages/confirmation.html?id=10001` shows its "not found" message. Answering 403 would tell the attacker that booking 10001 exists (TC-15).
+### 3) Клиент меняет номер брони в адресе
+* `GET /api/bookings/10001` для чужой брони даёт тот же **404**, что и для несуществующей брони,
+  а `pages/confirmation.html?id=10001` показывает своё сообщение «не найдено». Ответ 403 сообщил бы злоумышленнику, что бронь 10001 существует (TC-15).
 
-### 4) Wrong input in a form
-* The browser shows the error under the field at once (`frontend/js/core/validation.js`). If the request is sent
-  past the browser (console, Postman), the server answers **400 with the field name**, and the page puts
-  the message under that field (`showServerError()`) — TC-02, TC-10, TC-11.
+### 4) Неверные данные в форме
+* Браузер сразу показывает ошибку под полем (`frontend/js/core/validation.js`). Если запрос отправлен
+  в обход браузера (консоль, Postman), сервер отвечает **400 с именем поля**, и страница показывает
+  сообщение под этим полем (`showServerError()`) — TC-02, TC-10, TC-11.
 
-### 5) The database is down
-* Stop PostgreSQL and open any page: `ErrorHandler` turns the connection error into a **503** with the message
-  "The database is not available right now" (as JSON). The page's blocks show it with a **Try again** button.
+### 5) База данных недоступна
+* Остановите PostgreSQL и откройте любую страницу: `ErrorHandler` превращает ошибку соединения в **503** с сообщением
+  «The database is not available right now» (в виде JSON). Блоки страницы показывают его с кнопкой **Try again**.
 
-## 4. Manual checks in the browser
+## 4. Ручные проверки в браузере
 
-| Check | How |
+| Проверка | Как |
 |---|---|
-| Responsive layout | DevTools → device toolbar: 375 px (phone), 768 px (tablet), desktop; burger menu below 900 px |
-| Keyboard | Tab through a page: "Skip to content" link appears first, focus is always visible, the star rating can be chosen with Tab + arrow keys |
-| AJAX without reload | Catalog filters and pages, reviews (add / edit / delete), ♥ Save, booking availability, admin tables — the address bar doesn't reload the page |
-| Loading / empty / error states | Throttle the network to "Slow 3G" (spinner); search "zzzz" (empty state); stop the server and click "Try again" (error state) |
-| Protected pages | Log out and open `profile.html`, `admin.html`, `pages/booking.html?id=1`: you are sent to the login page and come back after logging in; as a normal user `admin.html` sends you to `index.html?denied=1` |
-| Confirmation dialogs | Cancel a booking, delete a review, delete an adventure / user / message, reset demo data |
+| Адаптивная вёрстка | DevTools → панель устройств: 375 px (телефон), 768 px (планшет), десктоп; бургер-меню ниже 900 px |
+| Клавиатура | Пройдите Tab по странице: первой появляется ссылка «Skip to content», фокус всегда виден, оценку звёздами можно выбрать клавишами Tab + стрелки |
+| AJAX без перезагрузки | Фильтры и страницы каталога, отзывы (добавить / изменить / удалить), ♥ Save, доступность при бронировании, таблицы админки — адресная строка не перезагружает страницу |
+| Состояния загрузки / пусто / ошибка | Ограничьте сеть до «Slow 3G» (индикатор); поиск «zzzz» (состояние «пусто»); остановите сервер и нажмите «Try again» (состояние ошибки) |
+| Защищённые страницы | Выйдите и откройте `profile.html`, `admin.html`, `pages/booking.html?id=1`: вас отправит на страницу входа, а после входа вернёт обратно; под обычным пользователем `admin.html` отправляет на `index.html?denied=1` |
+| Диалоги подтверждения | Отмена брони, удаление отзыва, удаление поездки / пользователя / сообщения, сброс демо-данных |

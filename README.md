@@ -1,83 +1,83 @@
-# Tropa — adventure recommendation and booking system
+# Tropa — система рекомендаций и бронирования приключений
 
-Web Programming course project — **PHP 8 · PostgreSQL · HTML/CSS · vanilla JavaScript**, no frameworks.
+Курсовой проект по веб-программированию — **PHP 8 · PostgreSQL · HTML/CSS · чистый JavaScript**, без фреймворков.
 
-Tropa ("тропа" = *trail*) recommends trips and outdoor activities around Kazakhstan — hiking,
-rafting, skiing, horse riding, camping — based on what the user likes. The user answers six
-questions (activity, fitness, budget, month, trip length, who is going) and every trip gets a match
-score with the reasons ("fits your budget", "doesn't run in July"). Then the user books a date with
-a live price and free places, follows the booking in the profile, saves trips and writes reviews
-after the trip. The administrator manages trips, bookings, users and messages and sees reports.
+Tropa («тропа» = *trail*) рекомендует поездки и активный отдых по Казахстану — походы,
+рафтинг, лыжи, верховую езду, кемпинг — в зависимости от того, что нравится пользователю. Пользователь отвечает на шесть
+вопросов (активность, физическая подготовка, бюджет, месяц, длительность поездки, с кем едет), и каждая поездка получает
+оценку совпадения с причинами («подходит по бюджету», «не проходит в июле»). Затем пользователь бронирует дату с
+актуальной ценой и свободными местами, следит за бронью в профиле, сохраняет поездки и пишет отзывы
+после поездки. Администратор управляет поездками, бронями, пользователями и сообщениями и смотрит отчёты.
 
-## Quick start
+## Быстрый старт
 
-You need **PHP 8.1+** with `pdo_pgsql` and **PostgreSQL 14+** (pgAdmin is handy to look inside).
+Нужны **PHP 8.1+** с `pdo_pgsql` и **PostgreSQL 14+** (pgAdmin удобен, чтобы заглянуть внутрь).
 
 ```bash
-cp backend/config.example.php backend/config.local.php   # 1. choose a password for the app user "tropa_app" inside
-php backend/database/setup.php                           # 2. asks for the "postgres" password, creates everything
-php -S localhost:8000 dev-router.php                     # 3. start the website + API on one address
+cp backend/config.example.php backend/config.local.php   # 1. выберите внутри пароль для пользователя приложения "tropa_app"
+php backend/database/setup.php                           # 2. спросит пароль "postgres", создаст всё необходимое
+php -S localhost:8000 dev-router.php                     # 3. запустить сайт + API на одном адресе
 ```
 
-Open **<http://localhost:8000>**. Or run everything in Docker: `docker compose up --build` →
-<http://localhost:8080>. More options (pgAdmin by hand, deploying Vercel + Render): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Откройте **<http://localhost:8000>**. Или запустите всё в Docker: `docker compose up --build` →
+<http://localhost:8080>. Другие варианты (pgAdmin вручную, деплой на Vercel + Render): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-The project is **two separate parts**, deployed separately:
+Проект состоит из **двух отдельных частей**, которые деплоятся отдельно:
 
-| Part | Folder | What it is | Goes to |
+| Часть | Папка | Что это | Куда деплоится |
 |---|---|---|---|
-| Frontend | [`frontend/`](frontend) | static HTML + CSS + JavaScript, no build step | **Vercel** |
-| Backend | [`backend/`](backend) | PHP JSON API + PostgreSQL schema | **Render** |
+| Фронтенд | [`frontend/`](frontend) | статичные HTML + CSS + JavaScript, без этапа сборки | **Vercel** |
+| Бэкенд | [`backend/`](backend) | PHP JSON API + схема PostgreSQL | **Render** |
 
-### Test accounts
+### Тестовые аккаунты
 
-| Role | Email | Password | Good for |
+| Роль | Email | Пароль | Для чего подходит |
 |---|---|---|---|
-| Admin | `admin@tropa.kz` | `admin1234` | admin panel, reports, CRUD |
-| User | `dana@example.com` | `hiking2026` | bookings, quiz answers saved, **can write a review** for the Assy star camp |
-| User | `arman.bekov@example.com` | `snowboard1` | a pending ski booking |
-| User | `aliya.n@example.com` | `rafting22` | completed trips with reviews |
-| User | `timur.s@example.com` | `tropa2026` | the best customer in the reports; can review Kok-Zhailau |
+| Админ | `admin@tropa.kz` | `admin1234` | админ-панель, отчёты, CRUD |
+| Пользователь | `dana@example.com` | `hiking2026` | брони, сохранённые ответы квиза, **может написать отзыв** о звёздном лагере Assy |
+| Пользователь | `arman.bekov@example.com` | `snowboard1` | бронь лыжной поездки в статусе Pending |
+| Пользователь | `aliya.n@example.com` | `rafting22` | завершённые поездки с отзывами |
+| Пользователь | `timur.s@example.com` | `tropa2026` | лучший клиент в отчётах; может оставить отзыв о Kok-Zhailau |
 
-All other `@example.com` users have the password `tropa2026`. Admin → *Settings* → *Reset demo data*
-puts the original data back.
+У всех остальных пользователей `@example.com` пароль `tropa2026`. Админ → *Settings* → *Reset demo data*
+возвращает исходные данные.
 
-**Make your own account an admin** (register on the site first, then reload the page after it):
+**Сделать свой аккаунт админом** (сначала зарегистрируйтесь на сайте, затем перезагрузите страницу после команды):
 
 ```bash
 php backend/database/make-admin.php your@email.com          # → admin
-php backend/database/make-admin.php your@email.com user     # → back to a normal user
+php backend/database/make-admin.php your@email.com user     # → снова обычный пользователь
 ```
 
-### Tests
+### Тесты
 
 ```bash
-php backend/tests/run-tests.php   # 25 automated test cases, the site (dev-router.php) must be running
+php backend/tests/run-tests.php   # 25 автоматических тест-кейсов, сайт (dev-router.php) должен быть запущен
 ```
 
-## Documentation
+## Документация
 
-Start with **[docs/README.md](docs/README.md)** — it tells you which file to read for your goal.
+Начните с **[docs/README.md](docs/README.md)** — он подскажет, какой файл читать для вашей цели.
 
-| File | What's inside |
+| Файл | Что внутри |
 |---|---|
-| [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md) | roles and permissions, booking rules and price formula, statuses, reviews, the match-score algorithm, limits |
-| [docs/API.md](docs/API.md) | every API endpoint: access, fields and limits, responses, errors, curl examples |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | layers, design patterns, the path of one request, folder map, clean code rules |
-| [docs/DATABASE.md](docs/DATABASE.md) | ER diagram, the 13 tables, constraints, transactions, least privilege |
-| [docs/SQL_QUERIES.md](docs/SQL_QUERIES.md) | the 14 advanced queries: features, code, page; ready to run: [backend/database/queries.sql](backend/database/queries.sql) |
-| [docs/FRONTEND.md](docs/FRONTEND.md) | page assembly, script load order, JavaScript and CSS conventions, how to add a page |
-| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | settings, environment variables, constants, web server rules, logging |
+| [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md) | роли и права, правила бронирования и формула цены, статусы, отзывы, алгоритм оценки совпадения, лимиты |
+| [docs/API.md](docs/API.md) | все эндпоинты API: доступ, поля и лимиты, ответы, ошибки, примеры curl |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | слои, паттерны проектирования, путь одного запроса, карта папок, правила чистого кода |
+| [docs/DATABASE.md](docs/DATABASE.md) | ER-диаграмма, 13 таблиц, ограничения, транзакции, минимальные привилегии |
+| [docs/SQL_QUERIES.md](docs/SQL_QUERIES.md) | 14 сложных запросов: функции, код, страница; готовый к запуску файл: [backend/database/queries.sql](backend/database/queries.sql) |
+| [docs/FRONTEND.md](docs/FRONTEND.md) | сборка страниц, порядок загрузки скриптов, соглашения по JavaScript и CSS, как добавить страницу |
+| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | настройки, переменные окружения, константы, правила веб-сервера, логирование |
 | [docs/FEATURES_RU.md](docs/FEATURES_RU.md) | что есть в проекте: функционал фронтенда и бэкенда (на русском) |
 | [docs/DEPLOY_GUIDE_RU.md](docs/DEPLOY_GUIDE_RU.md) | пошаговый гайд деплоя: Render + Vercel (на русском) |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | local, Docker, and deploying the frontend (Vercel) and the backend (Render) |
-| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | error messages and their fixes |
-| [docs/SECURITY.md](docs/SECURITY.md) | each security measure, its code and its test |
-| [docs/TESTING.md](docs/TESTING.md) | 25 test cases, 5 explained edge cases, manual checklist |
-| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | every end-term requirement → where it is and how to show it |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | локальный запуск, Docker и деплой фронтенда (Vercel) и бэкенда (Render) |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | сообщения об ошибках и их исправление |
+| [docs/SECURITY.md](docs/SECURITY.md) | каждая мера безопасности, её код и её тест |
+| [docs/TESTING.md](docs/TESTING.md) | 25 тест-кейсов, 5 разобранных граничных случаев, ручной чек-лист |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | каждое требование итогового задания → где оно реализовано и как это показать |
 | [docs/DEFENSE_GUIDE_RU.md](docs/DEFENSE_GUIDE_RU.md) | шпаргалка для защиты на русском: что показать и что сказать |
 
-## How it works (short)
+## Как это работает (кратко)
 
 ```
 Browser ──page──▶ frontend/*.html (static files, Vercel) ── scripts fetch /api/… ──▶
@@ -86,55 +86,55 @@ Browser ──page──▶ frontend/*.html (static files, Vercel) ── script
         ◀────────────────────────────────── JSON ◀────────────────────────────────┘
 ```
 
-* The **frontend** is plain static files: every page is an `.html` file, the page script loads its data
-  from the API and builds the page. The header and footer come from `js/components/layout.js`.
-* `frontend/vercel.json` forwards every `/api/...` request to the Render backend, so for the browser
-  the website and the API share **one address** — the session cookie and CSRF protection work as usual.
-* **Controllers** check who is calling and validate the input; **services** hold the business rules
-  and transactions; **repositories** hold all the SQL (prepared statements only).
-* Every block that loads data shows loading / empty / error states.
+* **Фронтенд** — это обычные статичные файлы: каждая страница — файл `.html`, скрипт страницы загружает свои данные
+  из API и строит страницу. Шапка и подвал приходят из `js/components/layout.js`.
+* `frontend/vercel.json` пересылает каждый запрос `/api/...` на бэкенд Render, поэтому для браузера
+  сайт и API находятся на **одном адресе** — cookie сессии и защита от CSRF работают как обычно.
+* **Контроллеры** проверяют, кто обращается, и валидируют ввод; **сервисы** содержат бизнес-правила
+  и транзакции; **репозитории** содержат весь SQL (только подготовленные запросы).
+* Каждый блок, который загружает данные, показывает состояния загрузки / пусто / ошибка.
 
-## Pages (all in `frontend/`)
+## Страницы (все в `frontend/`)
 
-| Page | File | What it does |
+| Страница | Файл | Что делает |
 |---|---|---|
-| Home | `index.html` | hero with numbers from the database, activities with counts, popular trips; for users: greeting, next trip, personal picks |
-| Adventures | `pages/adventures.html` | catalog: search, 4 filters, 6 sort orders, pagination — all without reloading |
-| Details | `pages/details.html?id=…` | trip, season bar, what's included, ♥ Save, reviews (add / edit / delete), similar trips |
-| Find my trip | `pages/recommend.html` | the quiz and ranked results with reasons (main feature) |
-| Booking | `pages/booking.html?id=…` | date, people, extras, live price, free places on the date |
-| Confirmation | `pages/confirmation.html?id=…` | booking details and status history (owner or admin only) |
-| Profile | `profile.html` | edit profile and photo, quiz answers, saved trips, bookings (cancel, write a review) |
-| Admin | `admin.html` | dashboard, users, adventures CRUD, bookings, messages, reports, demo reset |
-| About, Contact, Privacy & terms | `pages/about.html`, `pages/contact.html`, `pages/legal.html` | info pages, contact form saved to the database |
-| Log in, Register, Forgot password | `login.html`, `register.html`, `forgot.html` | accounts, one-time reset link |
+| Главная | `index.html` | заставка с числами из базы, активности со счётчиками, популярные поездки; для пользователей: приветствие, ближайшая поездка, персональные подборки |
+| Приключения | `pages/adventures.html` | каталог: поиск, 4 фильтра, 6 порядков сортировки, пагинация — всё без перезагрузки |
+| Детали | `pages/details.html?id=…` | поездка, полоса сезона, что включено, ♥ Save, отзывы (добавить / изменить / удалить), похожие поездки |
+| Find my trip | `pages/recommend.html` | квиз и ранжированные результаты с причинами (главная функция) |
+| Бронирование | `pages/booking.html?id=…` | дата, люди, дополнения, цена в реальном времени, свободные места на дату |
+| Подтверждение | `pages/confirmation.html?id=…` | данные брони и история статусов (только владелец или админ) |
+| Профиль | `profile.html` | правка профиля и фото, ответы квиза, сохранённые поездки, брони (отмена, написать отзыв) |
+| Админ | `admin.html` | дашборд, пользователи, CRUD приключений, брони, сообщения, отчёты, сброс демо-данных |
+| О нас, Контакты, Конфиденциальность и условия | `pages/about.html`, `pages/contact.html`, `pages/legal.html` | информационные страницы, форма контактов сохраняется в базу |
+| Вход, Регистрация, Забыли пароль | `login.html`, `register.html`, `forgot.html` | аккаунты, одноразовая ссылка для сброса |
 
-## Project structure
+## Структура проекта
 
 ```
-frontend/              the website — deployed to Vercel
-  index.html  *.html  pages/*.html     the pages
-  js/  css/  images/                   scripts, styles, pictures
-  vercel.json                          forwards /api/... to the backend
-backend/               the API — deployed to Render
-  api/index.php        the API front controller (all /api/... requests)
-  app/                 the PHP application: Core, Controllers, Services, Repositories
+frontend/              сайт — деплоится на Vercel
+  index.html  *.html  pages/*.html     страницы
+  js/  css/  images/                   скрипты, стили, картинки
+  vercel.json                          пересылает /api/... на бэкенд
+backend/               API — деплоится на Render
+  api/index.php        фронт-контроллер API (все запросы /api/...)
+  app/                 PHP-приложение: Core, Controllers, Services, Repositories
   database/            schema.sql, seed.sql, queries.sql, setup.php
-  tests/run-tests.php  automated tests
+  tests/run-tests.php  автоматические тесты
   Dockerfile  .htaccess  router.php
-docs/                  documentation
-docker-compose.yml     whole project locally: website + API + database
-dev-router.php         website + API on one address for `php -S`
-render.yaml            Render blueprint (API + database)
+docs/                  документация
+docker-compose.yml     весь проект локально: сайт + API + база данных
+dev-router.php         сайт + API на одном адресе для `php -S`
+render.yaml            blueprint Render (API + база данных)
 ```
 
-## Development notes
+## Заметки по разработке
 
-`backend/config.local.php` is in `.gitignore`, so the database password stays on your computer.
-The code is the source of truth: when you change a route, rule, setting or table, update the matching
-file in `docs/` (the table is at the end of [docs/README.md](docs/README.md)).
+`backend/config.local.php` указан в `.gitignore`, поэтому пароль базы данных остаётся на вашем компьютере.
+Источник истины — код: когда вы меняете маршрут, правило, настройку или таблицу, обновляйте соответствующий
+файл в `docs/` (таблица в конце [docs/README.md](docs/README.md)).
 
-## Credits
+## Благодарности
 
-Routes and places are real; prices, guides and people are made up. Photos from
-[Unsplash](https://unsplash.com). Fonts: Bitter and Source Sans 3 (Google Fonts).
+Маршруты и места настоящие; цены, гиды и люди выдуманы. Фото с
+[Unsplash](https://unsplash.com). Шрифты: Bitter и Source Sans 3 (Google Fonts).

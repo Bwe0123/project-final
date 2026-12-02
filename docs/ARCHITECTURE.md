@@ -1,75 +1,75 @@
-# Architecture — how Tropa is built
+# Архитектура — как устроен Tropa
 
-Tropa is written in **plain PHP 8 + PostgreSQL + vanilla JavaScript**, with no frameworks.
-It is **two separate projects in one repository**: `frontend/` (static website, deployed to Vercel) and
-`backend/` (PHP JSON API, deployed to Render). The code is split into small layers. Each layer has one job, so every file is short
-and easy to explain.
+Tropa написана на **чистом PHP 8 + PostgreSQL + нативном JavaScript**, без фреймворков.
+Это **два отдельных проекта в одном репозитории**: `frontend/` (статичный сайт, деплоится на Vercel) и
+`backend/` (PHP JSON API, деплоится на Render). Код разбит на небольшие слои. У каждого слоя одна задача, поэтому каждый файл короткий
+и его легко объяснить.
 
-## 1. The big picture
+## 1. Общая картина
 
 ```mermaid
 flowchart LR
-    B["Browser"]
+    B["Браузер"]
 
-    subgraph FE["Frontend — Vercel (static files)"]
-        H["Pages<br/>*.html"]
-        J["Scripts<br/>js/ — build the page,<br/>call the API"]
+    subgraph FE["Фронтенд — Vercel (статичные файлы)"]
+        H["Страницы<br/>*.html"]
+        J["Скрипты<br/>js/ — строят страницу,<br/>вызывают API"]
     end
 
-    subgraph BE["Backend — Render (PHP server)"]
+    subgraph BE["Бэкенд — Render (PHP-сервер)"]
         F["Front controller<br/>api/index.php + Router"]
-        C["Controllers<br/>app/Controllers"]
-        S["Services<br/>app/Services"]
-        R["Repositories<br/>app/Repositories"]
+        C["Контроллеры<br/>app/Controllers"]
+        S["Сервисы<br/>app/Services"]
+        R["Репозитории<br/>app/Repositories"]
     end
 
-    DB[("PostgreSQL<br/>13 tables")]
+    DB[("PostgreSQL<br/>13 таблиц")]
 
-    B -- "GET page" --> H
+    B -- "GET страницы" --> H
     H --> J
-    J -- "fetch /api/… (Vercel forwards it to Render)" --> F
+    J -- "fetch /api/… (Vercel пересылает на Render)" --> F
     F --> C
     C --> S
-    C -. "simple reads" .-> R
+    C -. "простые чтения" .-> R
     S --> R
-    R -- "SQL (PDO, prepared statements)" --> DB
+    R -- "SQL (PDO, подготовленные запросы)" --> DB
     C -- "JSON" --> J
 ```
 
-The backend **only speaks JSON**; it does not render any HTML. The website is plain static files: each
-page script loads its data with `fetch()` and builds the page in the browser.
+Бэкенд **говорит только на JSON**, HTML он не отдаёт. Сайт — это обычные статичные файлы: скрипт
+каждой страницы загружает данные через `fetch()` и строит страницу в браузере.
 
-`frontend/vercel.json` has one rewrite, `/api/:path*` → `https://<service>.onrender.com/api/:path*`.
-For the browser the website and the API therefore share **one address**, so the session cookie is first-party
-and no CORS settings are needed. Locally `dev-router.php` (or nginx in Docker) does the same.
+В `frontend/vercel.json` одно правило rewrite: `/api/:path*` → `https://<service>.onrender.com/api/:path*`.
+Для браузера сайт и API поэтому живут на **одном адресе**: cookie сессии получается «родной»,
+и настройки CORS не нужны. Локально то же самое делает `dev-router.php` (или nginx в Docker).
 
-| | Page request | API request (AJAX) |
+| | Запрос страницы | Запрос API (AJAX) |
 |---|---|---|
-| Example | `GET /pages/details.html?id=5` | `fetch("/api/adventures/5")` |
-| Answered by | Vercel — the static file `frontend/pages/details.html` | Render — always `backend/api/index.php` |
-| Answer | an HTML file (the same for everybody) | JSON |
-| Used for | the shell of a page: layout, styles, scripts | all the data and every change: search, pages, reviews, bookings, admin tables |
+| Пример | `GET /pages/details.html?id=5` | `fetch("/api/adventures/5")` |
+| Отвечает | Vercel — статичный файл `frontend/pages/details.html` | Render — всегда `backend/api/index.php` |
+| Ответ | HTML-файл (одинаковый для всех) | JSON |
+| Для чего | каркас страницы: разметка, стили, скрипты | все данные и любые изменения: поиск, страницы, отзывы, брони, таблицы админки |
 
-## 2. The layers — who does what
+## 2. Слои — кто что делает
 
-| Layer | Where | Its job | It never… |
+| Слой | Где | Его задача | Чего он никогда не делает |
 |---|---|---|---|
-| **Pages** | `frontend/*.html`, `frontend/pages/*.html` | the static shell of a page: `<head>`, containers, `<script>` tags | contain user data or decisions |
-| **Frontend scripts** | `frontend/js/` | DOM, events, `fetch`, live validation, loading / empty / error states, client-side page guards, header and footer (`layout.js`) | trusted checks — the server repeats every check |
-| **Front controller + router** | `backend/api/index.php`, `app/Core/Router.php`, `app/routes.php` | one entry point for the API; find the controller method for `METHOD /path` | contain business rules |
-| **Controllers** | `backend/app/Controllers/*Controller.php` | 1) guard (who may call), 2) validate the input, 3) call a service / repository, return data | write SQL |
-| **Services** | `backend/app/Services/*Service.php` | business rules and transactions (price, free places, status changes, reviews only after a trip) | know about HTTP or SQL |
-| **Repositories** | `backend/app/Repositories/*Repository.php` | **all SQL of the project**, prepared statements, rows → arrays for the website | make business decisions |
-| **Core** | `backend/app/Core` | infrastructure: DB connection, request/response, session, auth, CSRF, validation, errors | — |
+| **Страницы** | `frontend/*.html`, `frontend/pages/*.html` | статичный каркас страницы: `<head>`, контейнеры, теги `<script>` | не содержат пользовательских данных и решений |
+| **Скрипты фронтенда** | `frontend/js/` | DOM, события, `fetch`, проверка форм на лету, состояния loading / empty / error, клиентская защита страниц, шапка и подвал (`layout.js`) | не считаются доверенными проверками — сервер повторяет каждую проверку |
+| **Front controller + роутер** | `backend/api/index.php`, `app/Core/Router.php`, `app/routes.php` | единая точка входа в API; находит метод контроллера для `METHOD /path` | не содержат бизнес-правил |
+| **Контроллеры** | `backend/app/Controllers/*Controller.php` | 1) защита (кто может вызвать), 2) проверка входных данных, 3) вызов сервиса / репозитория и возврат данных | не пишут SQL |
+| **Сервисы** | `backend/app/Services/*Service.php` | бизнес-правила и транзакции (цена, свободные места, смена статусов, отзывы только после поездки) | не знают про HTTP и SQL |
+| **Репозитории** | `backend/app/Repositories/*Repository.php` | **весь SQL проекта**, подготовленные запросы, строки → массивы для сайта | не принимают бизнес-решений |
+| **Core** | `backend/app/Core` | инфраструктура: подключение к БД, запрос/ответ, сессия, авторизация, CSRF, валидация, ошибки | — |
 
-**Rule of thumb:** a simple read goes *Controller → Repository*; anything with rules goes
-*Controller → Service → Repository*.
+**Практическое правило:** простое чтение идёт по пути *Контроллер → Репозиторий*; всё, где есть правила, идёт
+*Контроллер → Сервис → Репозиторий*.
 
-## 3. Design patterns used
+## 3. Используемые паттерны проектирования
 
 ### 3.1 Front Controller — `api/index.php`
-All API requests go to **one** file. It loads the app, checks the CSRF token, asks the router
-for the controller and turns every error into JSON. Nothing is repeated in each endpoint.
+Все запросы к API попадают в **один** файл. Он загружает приложение, проверяет токен CSRF, просит роутер
+найти контроллер и превращает любую ошибку в JSON. Ничего не повторяется в каждом эндпоинте.
 
 ```php
 try {
@@ -83,37 +83,37 @@ try {
 ```
 
 ### 3.2 Router — `app/Core/Router.php` + `app/routes.php`
-A table "method + path → controller method". `{id}` matches only digits, so `/adventures/abc` is
-automatically a 404, and a path that exists with another method answers **405**.
+Таблица «метод + путь → метод контроллера». `{id}` совпадает только с цифрами, поэтому `/adventures/abc`
+автоматически даёт 404, а путь, который существует с другим методом, отвечает **405**.
 
 ```php
 $router->get('/adventures/{id}', [AdventureController::class, 'show']);
 // GET /api/adventures/5  →  (new AdventureController())->show($request, 5)
 ```
 
-### 3.3 Static pages + API (the website is a client of the API) — `frontend/`
-Each page is an HTML shell and one script. The script asks the API for the data and builds the page; the
-shared header and footer are built by `js/components/layout.js`. The backend never prints HTML, so there
-is no template layer and no page controllers.
+### 3.3 Статичные страницы + API (сайт — клиент API) — `frontend/`
+Каждая страница — это HTML-каркас и один скрипт. Скрипт запрашивает данные у API и строит страницу;
+общие шапку и подвал строит `js/components/layout.js`. Бэкенд никогда не печатает HTML, поэтому
+слоя шаблонов и контроллеров страниц нет.
 
 ```js
-// frontend/js/pages/details.js — the page script
+// frontend/js/pages/details.js — скрипт страницы
 const [adventure, similar] = await Promise.all([api.getAdventure(id), api.getSimilar(id)]);
 document.title = `${adventure.title} — Tropa`;
-main.innerHTML = adventureHtml(adventure, similar);   // every value goes through escapeHtml()
+main.innerHTML = adventureHtml(adventure, similar);   // каждое значение проходит через escapeHtml()
 ```
 
-Pages that need a login call `requirePageUser()` / `requirePageAdmin()` first (`js/core/auth.js`); they send
-guests to `login.html?next=…`. This is for comfort only — the API checks the user again on every request.
+Страницы, которым нужен вход, сначала вызывают `requirePageUser()` / `requirePageAdmin()` (`js/core/auth.js`); они отправляют
+гостей на `login.html?next=…`. Это только для удобства — API снова проверяет пользователя при каждом запросе.
 
 ### 3.4 Repository — `app/Repositories`
-All SQL lives here. The rest of the code calls methods with clear names:
+Весь SQL живёт здесь. Остальной код вызывает методы с понятными именами:
 `$bookings->findByUser($userId)`, `$reports->findMonthlyRevenue($period)`.
-The base class `Repository` runs every query as a **prepared statement** and binds each value
-with its type (`PDO::PARAM_INT`, `PARAM_BOOL`…), so SQL injection is impossible.
+Базовый класс `Repository` выполняет каждый запрос как **подготовленный** и привязывает каждое значение
+с его типом (`PDO::PARAM_INT`, `PARAM_BOOL`…), поэтому SQL-инъекция невозможна.
 
 ### 3.5 Service Layer — `app/Services`
-Business rules are in one place and don't depend on HTTP. Example from `BookingService`:
+Бизнес-правила собраны в одном месте и не зависят от HTTP. Пример из `BookingService`:
 
 ```php
 private const ALLOWED_STATUS_CHANGES = [
@@ -125,111 +125,111 @@ private const ALLOWED_STATUS_CHANGES = [
 ```
 
 ### 3.6 Singleton — `Database::connection()`
-The whole request shares **one** PDO connection; the first call connects, the next ones reuse it.
+Весь запрос использует **одно** PDO-подключение; первый вызов подключается, следующие используют его повторно.
 
-### 3.7 Unit of work with transactions — `Database::transaction(callable)`
-`BEGIN → work → COMMIT`, or `ROLLBACK` if anything throws. Used by the services wherever several
-tables must change together (see [DATABASE.md](DATABASE.md#6-transactions)).
+### 3.7 Unit of work с транзакциями — `Database::transaction(callable)`
+`BEGIN → работа → COMMIT`, либо `ROLLBACK`, если что-то выбросило исключение. Сервисы используют его везде, где несколько
+таблиц должны меняться вместе (см. [DATABASE.md](DATABASE.md)).
 
 ### 3.8 Value Object — `AdventureSearch`, `ReportPeriod`
-Instead of passing 8 loose parameters, the controller builds one checked object from the
-query string: `AdventureSearch::fromQuery($request->queryParams())`.
+Вместо передачи 8 отдельных параметров контроллер строит один проверенный объект из
+строки запроса: `AdventureSearch::fromQuery($request->queryParams())`.
 
-### 3.9 Named constructors — `HttpException::notFound()`, `::forbidden()`…
-The code reads like a sentence: `throw HttpException::conflict('Only 3 places are left', 'people');`
+### 3.9 Именованные конструкторы — `HttpException::notFound()`, `::forbidden()`…
+Код читается как предложение: `throw HttpException::conflict('Only 3 places are left', 'people');`
 
-### 3.10 Guard clauses — `Auth::requireUser()`, `Auth::requireAdmin()`
-The first line of every protected controller method. If the check fails, an exception stops the
-request — the rest of the method never runs.
+### 3.10 Guard clauses (защитные условия) — `Auth::requireUser()`, `Auth::requireAdmin()`
+Первая строка каждого защищённого метода контроллера. Если проверка не пройдена, исключение останавливает
+запрос — остальная часть метода не выполняется.
 
-### 3.11 Frontend patterns
-* **One script per page** + shared modules (`frontend/js/core`, `js/components`), loaded in a fixed order.
-* **Event delegation** — one listener on a table handles every "Edit / Delete" button inside it.
-* **Debounce** — the search waits 300 ms after the last key press before asking the server.
-* **Ignore late answers** — the catalog numbers its requests and shows only the newest answer.
-* **Three states for every AJAX block** — loading / empty / error with "Try again" (`frontend/js/components/loader.js`).
+### 3.11 Паттерны фронтенда
+* **Один скрипт на страницу** + общие модули (`frontend/js/core`, `js/components`), подключаемые в фиксированном порядке.
+* **Делегирование событий** — один обработчик на таблице обслуживает каждую кнопку «Edit / Delete» внутри неё.
+* **Debounce** — поиск ждёт 300 мс после последнего нажатия клавиши, прежде чем обратиться к серверу.
+* **Игнорирование запоздалых ответов** — каталог нумерует свои запросы и показывает только самый новый ответ.
+* **Три состояния для каждого AJAX-блока** — loading / empty / error с «Try again» (`frontend/js/components/loader.js`).
 
-## 4. One request from start to finish — booking a trip
+## 4. Один запрос от начала до конца — бронирование поездки
 
-1. `pages/booking.html` — an empty shell. `js/pages/booking.js` calls `requirePageUser()` (guests are sent to the
-   login page), loads the adventure with `GET /api/adventures/4` and builds the form.
-2. The script counts the price live and asks
-   `GET /api/adventures/4/availability?date=2027-01-09` how many places are left (AJAX).
-3. On submit, the browser checks the form (`js/core/validation.js`) and calls `api.createBooking()`
-   (`js/core/api.js`). For the first request that changes data `api.js` fetches the token with
-   `GET /api/csrf-token`, then sends JSON with the `X-CSRF-Token` header.
-4. Vercel forwards `/api/bookings` to Render: `api/index.php` → `Csrf::verify()` → `Router` → `BookingController::store()`.
-5. The controller: `Auth::requireUser()` (401 for guests) → `Validator` checks every field
-   (400 with the field name) → `BookingService::createBooking()`.
-6. The service opens a **transaction**, locks the trip row (`SELECT … FOR UPDATE`), checks the date
-   and the free places, **counts the total itself**, inserts the booking and its first status.
-7. `BookingRepository` runs the SQL with placeholders; PostgreSQL checks the constraints again.
-8. The JSON answer goes back; the script opens `pages/confirmation.html?id=…&new=1`, which loads
-   `GET /api/bookings/…` — the API shows a booking only to its owner (or an admin).
+1. `pages/booking.html` — пустой каркас. `js/pages/booking.js` вызывает `requirePageUser()` (гостей отправляют на
+   страницу входа), загружает поездку через `GET /api/adventures/4` и строит форму.
+2. Скрипт считает цену на лету и спрашивает
+   `GET /api/adventures/4/availability?date=2027-01-09`, сколько мест осталось (AJAX).
+3. При отправке браузер проверяет форму (`js/core/validation.js`) и вызывает `api.createBooking()`
+   (`js/core/api.js`). Для первого запроса, который меняет данные, `api.js` получает токен через
+   `GET /api/csrf-token`, затем отправляет JSON с заголовком `X-CSRF-Token`.
+4. Vercel пересылает `/api/bookings` на Render: `api/index.php` → `Csrf::verify()` → `Router` → `BookingController::store()`.
+5. Контроллер: `Auth::requireUser()` (401 для гостей) → `Validator` проверяет каждое поле
+   (400 с именем поля) → `BookingService::createBooking()`.
+6. Сервис открывает **транзакцию**, блокирует строку поездки (`SELECT … FOR UPDATE`), проверяет дату
+   и свободные места, **сам считает итог**, вставляет бронь и её первый статус.
+7. `BookingRepository` выполняет SQL с плейсхолдерами; PostgreSQL ещё раз проверяет ограничения.
+8. JSON-ответ возвращается; скрипт открывает `pages/confirmation.html?id=…&new=1`, которая загружает
+   `GET /api/bookings/…` — API показывает бронь только её владельцу (или админу).
 
-## 5. Folder map
+## 5. Карта папок
 
 ```
 tropa-adventures/
-├── frontend/                               the website — deployed to Vercel (static, no build)
+├── frontend/                               сайт — деплоится на Vercel (статика, без сборки)
 │   ├── index.html, login.html, register.html,
 │   │   forgot.html, profile.html, admin.html, 404.html
-│   ├── pages/                              catalog, details, booking, confirmation, quiz, info pages
+│   ├── pages/                              каталог, поездка, бронь, подтверждение, квиз, инфо-страницы
 │   ├── js/                                 data/ → core/ → components/ → services/ → pages/
 │   ├── css/                                base → layout → components → pages/<page>.css
 │   ├── images/                             brand, photos, adventures, ui
-│   └── vercel.json                         forwards /api/... to the Render backend
-├── backend/                                the API — deployed to Render (Docker)
-│   ├── api/index.php                       the API front controller
-│   ├── app/                                the PHP application (never served to the browser)
-│   │   ├── bootstrap.php                   first file of every request: paths, autoloader, session
-│   │   ├── config.php                      settings (+ config.local.php, + environment variables)
-│   │   ├── helpers.php                     frontend_url() — link to a page of the website
-│   │   ├── routes.php                      all API routes in one list
+│   └── vercel.json                         пересылает /api/... на бэкенд Render
+├── backend/                                API — деплоится на Render (Docker)
+│   ├── api/index.php                       front controller API
+│   ├── app/                                PHP-приложение (никогда не отдаётся браузеру)
+│   │   ├── bootstrap.php                   первый файл каждого запроса: пути, автозагрузчик, сессия
+│   │   ├── config.php                      настройки (+ config.local.php, + переменные окружения)
+│   │   ├── helpers.php                     frontend_url() — ссылка на страницу сайта
+│   │   ├── routes.php                      все маршруты API одним списком
 │   │   ├── Core/                           Database, Request, Response, Router, Session, Auth,
 │   │   │                                   Csrf, Validator, ErrorHandler, Labels, HttpException
 │   │   ├── Controllers/                    Account, Adventure, Booking, Review, Favorite, Admin, Message
-│   │   ├── Services/                       Account, Booking, Adventure, Review (business rules)
-│   │   └── Repositories/                   all SQL: User, Adventure, Booking, Review, Favorite,
+│   │   ├── Services/                       Account, Booking, Adventure, Review (бизнес-правила)
+│   │   └── Repositories/                   весь SQL: User, Adventure, Booking, Review, Favorite,
 │   │                                       Message, PasswordReset, Lookup, Report + value objects
 │   ├── database/
-│   │   ├── schema.sql                      the 13 tables with all constraints
-│   │   ├── seed.sql                        realistic test data
-│   │   ├── queries.sql                     every important query, ready for pgAdmin
-│   │   ├── setup.php                       creates the user, the database, tables and data
-│   │   ├── make-admin.php                  gives an account the admin role (or takes it away)
-│   │   └── Dockerfile                      PostgreSQL image with the tables (for docker compose)
-│   ├── tests/run-tests.php                 25 automated test cases (they test the API)
-│   ├── Dockerfile                          PHP 8.3 + Apache image of the API
-│   ├── router.php, .htaccess               rules for the PHP built-in server / Apache (API only)
+│   │   ├── schema.sql                      13 таблиц со всеми ограничениями
+│   │   ├── seed.sql                        реалистичные тестовые данные
+│   │   ├── queries.sql                     все важные запросы, готовые для pgAdmin
+│   │   ├── setup.php                       создаёт пользователя, базу, таблицы и данные
+│   │   ├── make-admin.php                  выдаёт аккаунту роль админа (или забирает её)
+│   │   └── Dockerfile                      образ PostgreSQL с таблицами (для docker compose)
+│   ├── tests/run-tests.php                 25 автоматических тест-кейсов (тестируют API)
+│   ├── Dockerfile                          образ API на PHP 8.3 + Apache
+│   ├── router.php, .htaccess               правила для встроенного сервера PHP / Apache (только API)
 │   └── config.example.php
-├── docs/                                   this documentation
-├── docker/nginx.conf, docker-compose.yml   the whole project locally: website + API + database
-├── dev-router.php                          website + API on one address for `php -S`
-└── render.yaml                             Render Blueprint (API + database)
+├── docs/                                   эта документация
+├── docker/nginx.conf, docker-compose.yml   весь проект локально: сайт + API + база
+├── dev-router.php                          сайт + API на одном адресе для `php -S`
+└── render.yaml                             Render Blueprint (API + база)
 ```
 
-## 6. Clean Code rules followed
+## 6. Соблюдаемые правила Clean Code
 
-The project follows the rules of *Clean Code* (Robert C. Martin):
+Проект следует правилам *Clean Code* (Роберт К. Мартин):
 
-| Rule | Example in the project |
+| Правило | Пример в проекте |
 |---|---|
-| Names say what things do | `findAdventuresWithoutBookings()`, `assertEnoughPlaces()`, `isEmailTaken()` |
-| Small functions that do one thing | `BookingService::createBooking()` calls `assertValidTripDate()`, `assertEnoughPlaces()`, `calculateTotal()` |
-| One level of abstraction per function | controllers read like a recipe: guard → validate → call the service |
-| No magic numbers | `FREE_CANCELLATION_DAYS = 2`, `MAX_FAILED_LOGINS = 5`, `SEARCH_DELAY = 300` |
-| Errors are exceptions, not codes | `throw HttpException::notFound(...)`; one place turns them into answers (`ErrorHandler`) |
-| Don't repeat yourself | one layout script for all pages, one `request()` for all API calls, one `Validator` for all forms |
-| Comments explain *why*, not *what* | `// someone else's booking looks like a missing one (404), so ids can't be probed` |
-| Same structure everywhere | every controller method: guard → input → action; every page script: constants → functions → start |
+| Имена говорят, что делают вещи | `findAdventuresWithoutBookings()`, `assertEnoughPlaces()`, `isEmailTaken()` |
+| Маленькие функции, которые делают одно дело | `BookingService::createBooking()` вызывает `assertValidTripDate()`, `assertEnoughPlaces()`, `calculateTotal()` |
+| Один уровень абстракции на функцию | контроллеры читаются как рецепт: защита → проверка → вызов сервиса |
+| Никаких магических чисел | `FREE_CANCELLATION_DAYS = 2`, `MAX_FAILED_LOGINS = 5`, `SEARCH_DELAY = 300` |
+| Ошибки — это исключения, а не коды | `throw HttpException::notFound(...)`; одно место превращает их в ответы (`ErrorHandler`) |
+| Не повторяйся | один скрипт разметки для всех страниц, один `request()` для всех вызовов API, один `Validator` для всех форм |
+| Комментарии объясняют *почему*, а не *что* | `// чужая бронь выглядит как несуществующая (404), чтобы нельзя было подбирать id` |
+| Одинаковая структура везде | каждый метод контроллера: защита → ввод → действие; каждый скрипт страницы: константы → функции → запуск |
 
-## 7. How to add a new feature — a recipe
+## 7. Как добавить новую функцию — рецепт
 
-Example: "show how many people saved a trip".
+Пример: «показать, сколько людей сохранили поездку».
 
-1. **SQL** — add `countForAdventure(int $adventureId): int` to `FavoriteRepository`.
-2. **API** — add a route in `backend/app/routes.php` and a method in `FavoriteController`
-   (guard → validate → call the repository).
-3. **Page** — add `getFavoriteCount()` to `frontend/js/core/api.js` and show the number from the page script.
-4. **Test** — add a `test('TC-26', …)` block to `backend/tests/run-tests.php` and a row to `docs/TESTING.md`.
+1. **SQL** — добавьте `countForAdventure(int $adventureId): int` в `FavoriteRepository`.
+2. **API** — добавьте маршрут в `backend/app/routes.php` и метод в `FavoriteController`
+   (защита → проверка → вызов репозитория).
+3. **Страница** — добавьте `getFavoriteCount()` в `frontend/js/core/api.js` и покажите число из скрипта страницы.
+4. **Тест** — добавьте блок `test('TC-26', …)` в `backend/tests/run-tests.php` и строку в `docs/TESTING.md`.

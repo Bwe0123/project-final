@@ -1,78 +1,78 @@
-# SQL queries — what, where and why
+# SQL-запросы — что, где и зачем
 
-All queries of the application are in the repositories (`backend/app/Repositories`).
-The same queries with example values, ready to run in **pgAdmin → Query Tool**, are in
-[`backend/database/queries.sql`](../backend/database/queries.sql). The numbers Q1–Q14 are the same in both files.
+Все запросы приложения находятся в репозиториях (`backend/app/Repositories`).
+Те же запросы с примерами значений, готовые к запуску в **pgAdmin → Query Tool**, лежат в
+[`backend/database/queries.sql`](../backend/database/queries.sql). Номера Q1–Q14 одинаковы в обоих файлах.
 
-Every query is a **prepared statement**: the PHP code (backend) sends the SQL with placeholders
-(`:text`, `:from`) and the values separately, so user input can never change the SQL.
+Каждый запрос — это **подготовленный запрос**: PHP-код (бэкенд) отправляет SQL с параметрами-заполнителями
+(`:text`, `:from`), а значения — отдельно, поэтому пользовательский ввод никогда не может изменить SQL.
 
-## 1. Requirements coverage
+## 1. Покрытие требований
 
-| Requirement | Queries |
+| Требование | Запросы |
 |---|---|
-| INSERT / SELECT / UPDATE / DELETE | Part 1 of `queries.sql`; every repository (`create`, `find…`, `update…`, `delete`) |
-| Multi-table JOIN | Q1, Q5, Q7, Q9, Q10, Q12, Q13, Q14 |
+| INSERT / SELECT / UPDATE / DELETE | Часть 1 `queries.sql`; каждый репозиторий (`create`, `find…`, `update…`, `delete`) |
+| JOIN по нескольким таблицам | Q1, Q5, Q7, Q9, Q10, Q12, Q13, Q14 |
 | LEFT JOIN | Q1, Q3, Q5, Q6, Q10, Q12, Q13, Q14 |
-| Subqueries | Q1 (EXISTS + json_agg), Q9 (rating), Q10 (correlated), Q11 (subquery in HAVING), seed.sql |
-| Aggregates COUNT, AVG, SUM, MAX, MIN | Q1, Q3, Q4, Q5, Q6, Q7, Q8, Q9, Q10, Q11, Q13 |
-| GROUP BY and HAVING | GROUP BY: Q1, Q3, Q5, Q7–Q11, Q13 · HAVING: Q11 (and the history `UPDATE` in seed.sql) |
-| Filtering and sorting with several conditions | Q1 (text + category + difficulty + price + month, 6 sort orders), admin bookings filter (status + text) |
-| Date-based queries and statistical reports | Q7 (next 60 days), Q8 (per month), Q9–Q12 (period `BETWEEN :from AND :to`) |
-| ≥ 3 queries combining several tables **and** aggregates | Q1, Q5, Q7, Q9, Q10, Q11, Q13 |
-| Transaction | Part 3 of `queries.sql`; `BookingService`, `AdventureService`, `AccountService` |
-| Results shown in the application | every query below is used on a page of the website (column "Shown on") |
+| Подзапросы | Q1 (EXISTS + json_agg), Q9 (рейтинг), Q10 (коррелированный), Q11 (подзапрос в HAVING), seed.sql |
+| Агрегаты COUNT, AVG, SUM, MAX, MIN | Q1, Q3, Q4, Q5, Q6, Q7, Q8, Q9, Q10, Q11, Q13 |
+| GROUP BY и HAVING | GROUP BY: Q1, Q3, Q5, Q7–Q11, Q13 · HAVING: Q11 (и `UPDATE` истории в seed.sql) |
+| Фильтрация и сортировка по нескольким условиям | Q1 (текст + категория + сложность + цена + месяц, 6 вариантов сортировки), фильтр броней в админке (статус + текст) |
+| Запросы по датам и статистические отчёты | Q7 (следующие 60 дней), Q8 (по месяцам), Q9–Q12 (период `BETWEEN :from AND :to`) |
+| ≥ 3 запросов, объединяющих несколько таблиц **и** агрегаты | Q1, Q5, Q7, Q9, Q10, Q11, Q13 |
+| Транзакция | Часть 3 `queries.sql`; `BookingService`, `AdventureService`, `AccountService` |
+| Результаты показаны в приложении | каждый запрос ниже используется на странице сайта (столбец «Где показывается») |
 
-## 2. The queries
+## 2. Запросы
 
-| # | What it answers | SQL features | Code | Shown on |
+| # | На какой вопрос отвечает | Возможности SQL | Код | Где показывается |
 |---|---|---|---|---|
-| Q1 | One page of the catalog with filters and sorting | 3 JOINs, LEFT JOIN, AVG, COUNT, `EXISTS` subquery, `json_agg` subqueries, ILIKE, 5 optional conditions, ORDER BY whitelist, LIMIT/OFFSET | `AdventureRepository::search()` | Catalog (`pages/adventures.html` ← `GET /api/adventures/search`) |
-| Q2 | How many trips match the filters | JOIN, COUNT, the same WHERE | `AdventureRepository::search()` | "13 adventures" + page buttons |
-| Q3 | Every activity with its number of trips | LEFT JOIN, COUNT, GROUP BY | `LookupRepository::findCategoriesWithCounts()` | Home categories (`GET /api/home`), catalog filter "Hiking (6)", quiz chips |
-| Q4 | Average rating and stars 5…1 of a trip | AVG, COUNT, `COUNT(*) FILTER (WHERE …)` | `ReviewRepository::findSummary()` | Reviews block on the details page |
-| Q5 | Users with number of bookings, money spent, last trip | LEFT JOIN, COUNT, SUM … FILTER, MAX, GROUP BY, ILIKE | `UserRepository::findAllWithBookingStats()` | Admin → Users |
-| Q6 | Free places of a trip on a date | SUM, several conditions | `BookingRepository::countBookedPeople()` | Booking form ("3 of 6 places left") and the booking transaction |
-| Q7 | Departures in the next 60 days and places left | date range from `CURRENT_DATE`, JOIN, GROUP BY two columns, SUM | `ReportRepository::findUpcomingDepartures()` | Admin → Dashboard (`GET /api/admin/stats`) |
-| Q8 | Bookings, travellers and revenue per month | `date_trunc`, GROUP BY, COUNT/SUM/AVG with FILTER, BETWEEN | `ReportRepository::findMonthlyRevenue()` | Admin → Reports (`admin.html` ← `GET /api/admin/reports`) |
-| Q9 | Top adventures by revenue | 3 tables, COUNT, SUM, subquery | `ReportRepository::findTopAdventures()` | Admin → Reports |
-| Q10 | Every activity: trips, bookings, revenue, % cancelled | LEFT JOIN of 3 tables, COUNT DISTINCT, NULLIF, correlated subquery | `ReportRepository::findCategoryPerformance()` | Admin → Reports |
-| Q11 | Customers who spent more than an average customer | GROUP BY, **HAVING** with a nested subquery | `ReportRepository::findTopCustomers()` | Admin → Reports |
-| Q12 | Adventures nobody booked in the period | LEFT JOIN + `WHERE b.id IS NULL` | `ReportRepository::findAdventuresWithoutBookings()` | Admin → Reports |
-| Q13 | Every region, also the empty ones | LEFT JOIN of 3 tables, COUNT DISTINCT, MIN | `ReportRepository::findRegionSummary()` | Admin → Reports |
-| Q14 | Similar adventures | ORDER BY a boolean expression, LEFT JOIN, AVG | `AdventureRepository::findSimilar()` | Details page, "You might also like" (`GET /api/adventures/{id}/similar`) |
+| Q1 | Одна страница каталога с фильтрами и сортировкой | 3 JOIN, LEFT JOIN, AVG, COUNT, подзапрос `EXISTS`, подзапросы `json_agg`, ILIKE, 5 необязательных условий, белый список ORDER BY, LIMIT/OFFSET | `AdventureRepository::search()` | Каталог (`pages/adventures.html` ← `GET /api/adventures/search`) |
+| Q2 | Сколько поездок подходит под фильтры | JOIN, COUNT, тот же WHERE | `AdventureRepository::search()` | «13 adventures» + кнопки страниц |
+| Q3 | Каждая активность с числом поездок | LEFT JOIN, COUNT, GROUP BY | `LookupRepository::findCategoriesWithCounts()` | Категории на главной (`GET /api/home`), фильтр каталога «Hiking (6)», кнопки квиза |
+| Q4 | Средний рейтинг и звёзды 5…1 для поездки | AVG, COUNT, `COUNT(*) FILTER (WHERE …)` | `ReviewRepository::findSummary()` | Блок отзывов на странице деталей |
+| Q5 | Пользователи с числом броней, потраченными деньгами, последней поездкой | LEFT JOIN, COUNT, SUM … FILTER, MAX, GROUP BY, ILIKE | `UserRepository::findAllWithBookingStats()` | Admin → Users |
+| Q6 | Свободные места поездки на дату | SUM, несколько условий | `BookingRepository::countBookedPeople()` | Форма бронирования («3 of 6 places left») и транзакция бронирования |
+| Q7 | Отправления в ближайшие 60 дней и оставшиеся места | диапазон дат от `CURRENT_DATE`, JOIN, GROUP BY по двум столбцам, SUM | `ReportRepository::findUpcomingDepartures()` | Admin → Dashboard (`GET /api/admin/stats`) |
+| Q8 | Брони, путешественники и выручка по месяцам | `date_trunc`, GROUP BY, COUNT/SUM/AVG с FILTER, BETWEEN | `ReportRepository::findMonthlyRevenue()` | Admin → Reports (`admin.html` ← `GET /api/admin/reports`) |
+| Q9 | Лучшие поездки по выручке | 3 таблицы, COUNT, SUM, подзапрос | `ReportRepository::findTopAdventures()` | Admin → Reports |
+| Q10 | Каждая активность: поездки, брони, выручка, % отмен | LEFT JOIN трёх таблиц, COUNT DISTINCT, NULLIF, коррелированный подзапрос | `ReportRepository::findCategoryPerformance()` | Admin → Reports |
+| Q11 | Клиенты, потратившие больше среднего клиента | GROUP BY, **HAVING** со вложенным подзапросом | `ReportRepository::findTopCustomers()` | Admin → Reports |
+| Q12 | Поездки, которые никто не бронировал за период | LEFT JOIN + `WHERE b.id IS NULL` | `ReportRepository::findAdventuresWithoutBookings()` | Admin → Reports |
+| Q13 | Каждый регион, в том числе пустые | LEFT JOIN трёх таблиц, COUNT DISTINCT, MIN | `ReportRepository::findRegionSummary()` | Admin → Reports |
+| Q14 | Похожие поездки | ORDER BY по булевому выражению, LEFT JOIN, AVG | `AdventureRepository::findSimilar()` | Страница деталей, «You might also like» (`GET /api/adventures/{id}/similar`) |
 
-## 3. Explanations of the tricky parts
+## 3. Разбор сложных мест
 
-**LEFT JOIN vs JOIN.** `JOIN` keeps only rows that have a match on both sides. `LEFT JOIN` keeps every
-row of the left table, and fills the right side with `NULL` when there is no match. That is why Q3
-shows a category with `0` trips and Q13 shows "Mangystau region — 0 trips".
+**LEFT JOIN и JOIN.** `JOIN` оставляет только строки, у которых есть пара с обеих сторон. `LEFT JOIN` оставляет каждую
+строку левой таблицы и заполняет правую сторону значением `NULL`, если пары нет. Поэтому Q3
+показывает категорию с `0` поездок, а Q13 — «Mangystau region — 0 trips».
 
-**Finding rows without a match (Q12).** `LEFT JOIN bookings … WHERE b.id IS NULL` keeps only the
-adventures for which no booking was found. The period conditions are in the `ON` part on purpose:
-in `WHERE` they would remove the `NULL` rows we are looking for.
+**Поиск строк без пары (Q12).** `LEFT JOIN bookings … WHERE b.id IS NULL` оставляет только
+поездки, для которых бронь не найдена. Условия по периоду нарочно стоят в части `ON`:
+в `WHERE` они убрали бы строки с `NULL`, которые мы ищем.
 
-**WHERE vs HAVING (Q11).** `WHERE` filters rows *before* grouping; `HAVING` filters groups *after*
-`GROUP BY`, so it can use `SUM(b.total)`. The subquery inside `HAVING` counts the average of all
-customers' totals, so the result is "customers above average".
+**WHERE и HAVING (Q11).** `WHERE` фильтрует строки *до* группировки; `HAVING` фильтрует группы *после*
+`GROUP BY`, поэтому может использовать `SUM(b.total)`. Подзапрос внутри `HAVING` считает среднее по итогам
+всех клиентов, так что результат — «клиенты выше среднего».
 
-**`FILTER (WHERE …)` (Q4, Q5, Q8, Q10).** Counts only some rows inside one aggregate:
-`COUNT(*) FILTER (WHERE status = 'Cancelled')` — so one query gives bookings, cancellations and
-revenue at the same time, without three separate queries.
+**`FILTER (WHERE …)` (Q4, Q5, Q8, Q10).** Считает только часть строк внутри одного агрегата:
+`COUNT(*) FILTER (WHERE status = 'Cancelled')` — так один запрос даёт брони, отмены и
+выручку одновременно, без трёх отдельных запросов.
 
-**`NULLIF` (Q10).** `100.0 * cancelled / NULLIF(COUNT(b.id), 0)` — if a category has no bookings,
-dividing by `NULL` gives `NULL` (shown as "—") instead of a division-by-zero error.
+**`NULLIF` (Q10).** `100.0 * cancelled / NULLIF(COUNT(b.id), 0)` — если у категории нет броней,
+деление на `NULL` даёт `NULL` (показывается как «—») вместо ошибки деления на ноль.
 
-**Sorting safely (Q1).** The sort name from the browser (`price-asc`) is only used to pick one of the
-fixed `ORDER BY` strings in `AdventureRepository::SORT_ORDERS`. A wrong name is refused by
-`AdventureSearch::fromQuery()` with 400 before any SQL is built.
+**Безопасная сортировка (Q1).** Название сортировки из браузера (`price-asc`) служит только для выбора одной из
+фиксированных строк `ORDER BY` в `AdventureRepository::SORT_ORDERS`. Неверное название отклоняется в
+`AdventureSearch::fromQuery()` ответом 400 до того, как строится какой-либо SQL.
 
-**Search text (Q1, Q5).** The text goes in as a parameter; `%` and `_` typed by the user are escaped
-(`Repository::containsPattern()`), so "50%" searches for "50%", not for "50 and anything".
+**Текст поиска (Q1, Q5).** Текст передаётся как параметр; `%` и `_`, введённые пользователем, экранируются
+(`Repository::containsPattern()`), поэтому «50%» ищет «50%», а не «50 и что угодно».
 
-**Pagination (Q1 + Q2).** `LIMIT :limit OFFSET :offset` with `offset = (page − 1) × perPage`.
-Q2 counts all matches, so the page knows how many page buttons to draw.
+**Пагинация (Q1 + Q2).** `LIMIT :limit OFFSET :offset` при `offset = (page − 1) × perPage`.
+Q2 считает все совпадения, чтобы страница знала, сколько кнопок страниц рисовать.
 
-**Locking (Q6 in the transaction).** `SELECT … FROM adventures WHERE id = :id FOR UPDATE` locks the
-trip row until `COMMIT`. A second booking of the same trip waits, then counts the places again —
-the last free places can't be sold twice.
+**Блокировка (Q6 внутри транзакции).** `SELECT … FROM adventures WHERE id = :id FOR UPDATE` блокирует
+строку поездки до `COMMIT`. Вторая бронь той же поездки ждёт, затем снова считает места —
+последние свободные места нельзя продать дважды.

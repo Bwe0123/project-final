@@ -1,110 +1,110 @@
-# Deployment
+# Развёртывание
 
-Tropa is **two separate projects** in one repository:
+Tropa — это **два отдельных проекта** в одном репозитории:
 
-| Part | Folder | Needs | Deployed to |
+| Часть | Папка | Что нужно | Куда деплоится |
 |---|---|---|---|
-| **Frontend** — the website | `frontend/` | nothing: static HTML/CSS/JS, no build | **Vercel** |
-| **Backend** — the JSON API | `backend/` | PHP 8.1+ with `pdo_pgsql`, PostgreSQL 14+ | **Render** (Docker) |
+| **Фронтенд** — сайт | `frontend/` | ничего: статичные HTML/CSS/JS, без сборки | **Vercel** |
+| **Бэкенд** — JSON API | `backend/` | PHP 8.1+ с `pdo_pgsql`, PostgreSQL 14+ | **Render** (Docker) |
 
-The browser opens the website on Vercel. Every `/api/...` request is **forwarded by Vercel to Render**
-(`frontend/vercel.json`), so the website and the API look like one address to the browser: the session
-cookie and CSRF protection work without any CORS settings.
+Браузер открывает сайт на Vercel. Каждый запрос `/api/...` **Vercel пересылает на Render**
+(`frontend/vercel.json`), поэтому для браузера сайт и API выглядят как один адрес: cookie сессии и
+защита от CSRF работают без каких-либо настроек CORS.
 
 ```
-Browser ──▶ https://tropa.vercel.app/…        static pages (Vercel)
-Browser ──▶ https://tropa.vercel.app/api/…  ─▶ rewrite ─▶ https://tropa-api.onrender.com/api/…  (PHP + PostgreSQL)
+Браузер ──▶ https://tropa.vercel.app/…        статичные страницы (Vercel)
+Браузер ──▶ https://tropa.vercel.app/api/…  ─▶ rewrite ─▶ https://tropa-api.onrender.com/api/…  (PHP + PostgreSQL)
 ```
 
-## A. On your computer (PHP built-in server)
+## A. На вашем компьютере (встроенный сервер PHP)
 
 ```bash
-cp backend/config.example.php backend/config.local.php   # choose a password for tropa_app inside
-php backend/database/setup.php                           # creates the user, the database, tables and test data
-php -S localhost:8000 dev-router.php                     # then open http://localhost:8000
+cp backend/config.example.php backend/config.local.php   # задайте внутри пароль для tropa_app
+php backend/database/setup.php                           # создаёт пользователя, базу, таблицы и тестовые данные
+php -S localhost:8000 dev-router.php                     # затем откройте http://localhost:8000
 ```
 
-`dev-router.php` serves `frontend/` and forwards `/api/...` to `backend/api/index.php` — the same split
-as on the internet, on one address. To run only the API: `cd backend && php -S localhost:8001 router.php`.
+`dev-router.php` отдаёт `frontend/` и перенаправляет `/api/...` в `backend/api/index.php` — то же разделение,
+что и в интернете, но на одном адресе. Чтобы запустить только API: `cd backend && php -S localhost:8001 router.php`.
 
-## B. With Docker (website + API + database in one command)
+## B. С Docker (сайт + API + база данных одной командой)
 
 ```bash
 docker compose up --build
 ```
 
-* Website: <http://localhost:8080> (nginx serves `frontend/` and forwards `/api/...` to the backend container)
-* Database: `localhost:5433`, database `tropa`, user `tropa_app`, password `tropa_docker_password`
-  (add it as a new server in pgAdmin to look inside).
-* The tables and the test data are created automatically on the first start
-  (`backend/database/Dockerfile` copies `schema.sql` and `seed.sql` into the PostgreSQL image).
-* Fresh data again: `docker compose down -v`, then `docker compose up`.
+* Сайт: <http://localhost:8080> (nginx отдаёт `frontend/` и перенаправляет `/api/...` в контейнер бэкенда)
+* База данных: `localhost:5433`, база `tropa`, пользователь `tropa_app`, пароль `tropa_docker_password`
+  (добавьте её как новый сервер в pgAdmin, чтобы заглянуть внутрь).
+* Таблицы и тестовые данные создаются автоматически при первом запуске
+  (`backend/database/Dockerfile` копирует `schema.sql` и `seed.sql` в образ PostgreSQL).
+* Снова свежие данные: `docker compose down -v`, затем `docker compose up`.
 
-## C. On the internet: backend on Render, frontend on Vercel
+## C. В интернете: бэкенд на Render, фронтенд на Vercel
 
-**Always in this order — the frontend needs the address of the backend.**
+**Всегда в таком порядке — фронтенду нужен адрес бэкенда.**
 
-### 1. Put the project on GitHub
+### 1. Выложите проект на GitHub
 
-`git push` the repository (the `backend/config.local.php` file with your password is in `.gitignore`).
+Сделайте `git push` репозитория (файл `backend/config.local.php` с вашим паролем находится в `.gitignore`).
 
-### 2. Backend → Render
+### 2. Бэкенд → Render
 
-The repository has a Render Blueprint (`render.yaml`) that creates the API and its database:
+В репозитории есть Render Blueprint (`render.yaml`), который создаёт API и его базу данных:
 
-1. Render → *New* → *Blueprint* → choose the repository → *Apply*.
-   (Or by hand: *New → PostgreSQL*, then *New → Web Service*, *Runtime: Docker*, *Root Directory:* `backend`.)
-2. Wait until the database is *Available* and the web service *Live*. Copy the service address,
-   e.g. `https://tropa-api.onrender.com`.
-3. **Create the tables:** Render → the database → copy its **External Database URL**, then:
+1. Render → *New* → *Blueprint* → выберите репозиторий → *Apply*.
+   (Или вручную: *New → PostgreSQL*, затем *New → Web Service*, *Runtime: Docker*, *Root Directory:* `backend`.)
+2. Дождитесь, пока база станет *Available*, а веб-сервис — *Live*. Скопируйте адрес сервиса,
+   например `https://tropa-api.onrender.com`.
+3. **Создайте таблицы:** Render → база данных → скопируйте её **External Database URL**, затем:
 
    ```bash
    psql "<the External Database URL>" -f backend/database/schema.sql
    psql "<the External Database URL>" -f backend/database/seed.sql
    ```
 
-   (or open the database in pgAdmin and run both files in the Query Tool).
-4. Check the API: open `https://tropa-api.onrender.com/api/lookups` — you should see JSON with categories.
+   (или откройте базу в pgAdmin и выполните оба файла в Query Tool).
+4. Проверьте API: откройте `https://tropa-api.onrender.com/api/lookups` — вы должны увидеть JSON с категориями.
 
-Environment variables of the web service (`render.yaml` sets the first two):
+Переменные окружения веб-сервиса (`render.yaml` задаёт первые две):
 
-| Variable | Example | Meaning |
+| Переменная | Пример | Значение |
 |---|---|---|
-| `DATABASE_URL` | `postgres://user:pass@host:5432/tropa?sslmode=require` | the whole connection in one line (Render fills it) |
-| `APP_ENV` | `production` | hides the demo password-reset link and error details |
-| `APP_URL` | `https://tropa.vercel.app` | the address of the **website** — used in password reset links. Set it after step 3 |
+| `DATABASE_URL` | `postgres://user:pass@host:5432/tropa?sslmode=require` | всё подключение одной строкой (Render подставляет её сам) |
+| `APP_ENV` | `production` | скрывает демо-ссылку сброса пароля и подробности ошибок |
+| `APP_URL` | `https://tropa.vercel.app` | адрес **сайта** — используется в ссылках сброса пароля. Задайте после шага 3 |
 
-The free Render plan puts the service to sleep after 15 minutes without requests; the first request after
-that takes about a minute.
+Бесплатный план Render усыпляет сервис после 15 минут без запросов; первый запрос после этого
+занимает около минуты.
 
-### 3. Frontend → Vercel
+### 3. Фронтенд → Vercel
 
-1. Open `frontend/vercel.json` and replace `REPLACE-WITH-YOUR-RENDER-SERVICE.onrender.com` with the address of
-   your Render service (without `https://`). Commit and push.
-2. Vercel → *Add New → Project* → import the repository → **Root Directory: `frontend`** →
-   *Framework Preset: Other* (no build command, no output directory) → *Deploy*.
-3. Copy the address Vercel gave you (e.g. `https://tropa.vercel.app`), go back to Render and set
-   `APP_URL` to it (*Environment* → save → the service restarts).
+1. Откройте `frontend/vercel.json` и замените `REPLACE-WITH-YOUR-RENDER-SERVICE.onrender.com` на адрес
+   вашего сервиса Render (без `https://`). Закоммитьте и запушьте.
+2. Vercel → *Add New → Project* → импортируйте репозиторий → **Root Directory: `frontend`** →
+   *Framework Preset: Other* (без команды сборки и без output directory) → *Deploy*.
+3. Скопируйте адрес, который выдал Vercel (например, `https://tropa.vercel.app`), вернитесь в Render и задайте
+   `APP_URL` этим значением (*Environment* → сохранить → сервис перезапустится).
 
-Every later `git push` to `main` redeploys both parts automatically.
+Каждый следующий `git push` в `main` автоматически передеплоивает обе части.
 
-### Any PHP hosting with Apache (cPanel, etc.) — backend only
+### Любой PHP-хостинг с Apache (cPanel и т. п.) — только бэкенд
 
-1. Upload the contents of `backend/` except `config.local.php` into the web folder.
-2. Create a PostgreSQL database in the panel and run `schema.sql` and `seed.sql` (phpPgAdmin / pgAdmin).
-3. Create `config.local.php` from `config.example.php` with the hosting's database settings and
+1. Загрузите содержимое `backend/`, кроме `config.local.php`, в веб-папку.
+2. Создайте базу PostgreSQL в панели и выполните `schema.sql` и `seed.sql` (phpPgAdmin / pgAdmin).
+3. Создайте `config.local.php` из `config.example.php` с настройками базы данных хостинга и
    `'env' => 'production'`.
-4. `.htaccess` already sends `/api/...` to `api/index.php` and hides the private folders.
-5. Point `frontend/vercel.json` at that address (or upload `frontend/` to the same hosting and keep it
-   on the same domain).
+4. `.htaccess` уже перенаправляет `/api/...` в `api/index.php` и скрывает закрытые папки.
+5. Укажите в `frontend/vercel.json` этот адрес (или загрузите `frontend/` на тот же хостинг и оставьте
+   на том же домене).
 
-## Checklist after deploying
+## Чек-лист после развёртывания
 
-* The home page shows the trips (the database connection works) and the menu shows "Log in / Sign up".
-* Log in as `admin@tropa.kz` / `admin1234` and **change the admin password** in the profile
-  (the demo password is public in the repository).
-* In the browser's developer tools → *Application → Cookies*: `TROPA_SESSION` is set for the Vercel address.
-* `https://your-site/api/lookups` answers JSON; `https://your-site/backend/config.local.php` and
-  `/database/seed.sql` answer 404.
-* Run the automated tests against it: `php backend/tests/run-tests.php https://your-site`
-  (the database checks need the same environment variables locally).
+* Главная показывает поездки (подключение к базе данных работает), а меню показывает «Log in / Sign up».
+* Войдите как `admin@tropa.kz` / `admin1234` и **смените пароль администратора** в профиле
+  (демо-пароль публично лежит в репозитории).
+* В инструментах разработчика браузера → *Application → Cookies*: `TROPA_SESSION` задан для адреса Vercel.
+* `https://your-site/api/lookups` отвечает JSON; `https://your-site/backend/config.local.php` и
+  `/database/seed.sql` отвечают 404.
+* Запустите автоматические тесты на нём: `php backend/tests/run-tests.php https://your-site`
+  (проверкам базы данных нужны те же переменные окружения локально).

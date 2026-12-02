@@ -1,34 +1,34 @@
-# Web security
+# Веб-безопасность
 
-Every row: the threat, how Tropa protects against it, where the code is, and which automated
-test proves it (see [TESTING.md](TESTING.md)).
+В каждой строке: угроза, как Tropa от неё защищается, где находится код и какой автоматический
+тест это доказывает (см. [TESTING.md](TESTING.md)).
 
-| Requirement | How it is done | Code | Test |
+| Требование | Как сделано | Код | Тест |
 |---|---|---|---|
-| **Prepared statements** | Every query has placeholders (`:email`); values are bound separately with their type. No user text is ever glued into SQL. Sort orders come from a fixed list. | `backend/app/Repositories/Repository.php` (`run()`, `pdoType()`), `AdventureRepository::SORT_ORDERS` | TC-07 |
-| **SQL injection** | Follows from the above. `' OR 1=1; DROP TABLE adventures; --` in the search is just text that matches nothing. | same | TC-07 |
-| **Password hashing** | `password_hash()` (bcrypt with a random salt) on register / profile change / reset; `password_verify()` on login. The hash is selected only by `findByEmailWithPasswordHash()` and never sent to the browser. | `backend/app/Services/AccountService.php`, `UserRepository` | TC-01 |
-| **XSS (cross-site scripting)** | The backend only sends JSON (`Content-Type: application/json`, `X-Content-Type-Options: nosniff`), never HTML, so user text can't run as a page. The website (static HTML) puts user text into the page only through `escapeHtml()` or `textContent`. Uploaded photos must be a complete `data:image/…;base64,…` value. | `frontend/js/core/utils.js` (`escapeHtml()`), `backend/app/Core/Response.php`, `Validator::optionalImage()` | TC-19 |
-| **CSRF (cross-site request forgery)** | A random token per session. The static website asks for it once with `GET /api/csrf-token`, `api.js` keeps it and sends it in `X-CSRF-Token`; every POST/PUT/PATCH/DELETE without the right token gets 403. Compared with `hash_equals()`. Vercel forwards `/api/...` to Render, so the site and the API share one address and the session cookie is first-party. | `backend/app/Core/Csrf.php`, `frontend/js/core/api.js` (`getCsrfToken()`) | TC-18 |
-| **Server-side validation** | Every field is checked again on the server (`Validator`), whatever the browser did. Errors name the field (`{"error": "...", "field": "email"}`). | `backend/app/Core/Validator.php`, all controllers | TC-02, TC-10, TC-11 |
-| **Permissions checked on the server** | Guards at the top of every protected method: `Auth::requireUser()` → 401, `Auth::requireAdmin()` → 403. The pages are static files, so `requirePageUser()` / `requirePageAdmin()` in the browser only send guests away for comfort; the real protection is the API check on every request. Hiding a menu link is never the only protection. | `backend/app/Core/Auth.php`, controllers, `frontend/js/core/auth.js` | TC-09, TC-16 |
-| **Other users' data** | A booking / review is loaded and then checked: owner or admin only. Someone else's record answers **404 (not 403)**, so nobody can find out which ids exist. | `BookingService::findVisibleBooking()`, `cancelByCustomer()`, `ReviewService` | TC-15 |
-| **Business rules on the server** | The total price is counted on the server (a price sent by the browser is ignored); free places, season and status changes are checked in `BookingService`. | `BookingService` | TC-12, TC-13, TC-20 |
-| **Session management** | HttpOnly + SameSite=Lax cookie (Secure on HTTPS), strict mode, new session id after login (stops session fixation), forgotten after 2 hours without activity. The user is re-read from the database on every request, so a deleted account or a changed role works at once. | `backend/app/Core/Session.php`, `Auth::logIn()` | TC-04 |
-| **Logout** | Deletes the session data on the server and the cookie in the browser. | `Session::destroy()`, `AccountController::logOut()` | — |
-| **Password guessing** | 5 wrong passwords → login locked for 5 minutes (429). The same message for "no such email" and "wrong password", so emails can't be checked one by one. | `AccountService::logIn()` | TC-04, TC-24 |
-| **Password reset** | Random 64-character token, only its SHA-256 hash is stored, valid 1 hour, works once. The answer is the same whether the email exists or not. | `AccountService`, `PasswordResetRepository` | TC-23 |
-| **Open redirect** | `?next=` after login accepts only pages of this site (no `//`, `:` or leading `/`). | `getPageAfterLogin()` in `frontend/js/core/auth.js` | — |
-| **Private files** | The website (`frontend/`) holds only public files. The backend's `router.php` / `.htaccess` answer 404 for everything except `/api/...`, and hide `app/`, `database/`, `tests/`, `config.local.php`, dot-files. | `backend/router.php`, `backend/.htaccess`, `dev-router.php` | TC-22 |
-| **Secrets** | The database password is in `backend/config.local.php` (in `.gitignore`) or in environment variables on Render, never in the code. | `backend/app/config.php` | — |
-| **Least privilege** | The website connects as `tropa_app`, which can change rows but can't drop or alter tables. | `backend/database/setup.php` | see DATABASE.md §7 |
-| **Error details** | Visitors get a short message; the technical details go to the server log. `display_errors` is off. | `backend/app/Core/ErrorHandler.php` | TC-08 |
-| **Database errors** | Wrong data that reaches PostgreSQL (unique / check / foreign key violations) becomes 409 / 400 with a clear message; a database that is down answers 503 with a short JSON message the website shows. | `ErrorHandler::fromDatabaseError()` | — |
+| **Подготовленные запросы** | В каждом запросе есть плейсхолдеры (`:email`); значения привязываются отдельно с указанием типа. Пользовательский текст никогда не вклеивается в SQL. Порядок сортировки берётся из фиксированного списка. | `backend/app/Repositories/Repository.php` (`run()`, `pdoType()`), `AdventureRepository::SORT_ORDERS` | TC-07 |
+| **SQL-инъекции** | Следует из предыдущего. `' OR 1=1; DROP TABLE adventures; --` в поиске — это просто текст, который ничего не находит. | то же | TC-07 |
+| **Хэширование паролей** | `password_hash()` (bcrypt со случайной солью) при регистрации / смене профиля / сбросе; `password_verify()` при входе. Хэш выбирается только методом `findByEmailWithPasswordHash()` и никогда не отправляется в браузер. | `backend/app/Services/AccountService.php`, `UserRepository` | TC-01 |
+| **XSS (межсайтовый скриптинг)** | Бэкенд отдаёт только JSON (`Content-Type: application/json`, `X-Content-Type-Options: nosniff`), никогда HTML, поэтому пользовательский текст не может выполниться как страница. Сайт (статичный HTML) вставляет пользовательский текст в страницу только через `escapeHtml()` или `textContent`. Загружаемые фото должны быть полным значением `data:image/…;base64,…`. | `frontend/js/core/utils.js` (`escapeHtml()`), `backend/app/Core/Response.php`, `Validator::optionalImage()` | TC-19 |
+| **CSRF (межсайтовая подделка запроса)** | Случайный токен на сессию. Статичный сайт один раз запрашивает его через `GET /api/csrf-token`, `api.js` хранит его и отправляет в `X-CSRF-Token`; каждый POST/PUT/PATCH/DELETE без правильного токена получает 403. Сравнение через `hash_equals()`. Vercel пересылает `/api/...` на Render, поэтому сайт и API живут на одном адресе, а cookie сессии — собственная (first-party). | `backend/app/Core/Csrf.php`, `frontend/js/core/api.js` (`getCsrfToken()`) | TC-18 |
+| **Валидация на сервере** | Каждое поле проверяется на сервере заново (`Validator`), что бы ни сделал браузер. Ошибки называют поле (`{"error": "...", "field": "email"}`). | `backend/app/Core/Validator.php`, все контроллеры | TC-02, TC-10, TC-11 |
+| **Права проверяются на сервере** | Проверки в начале каждого защищённого метода: `Auth::requireUser()` → 401, `Auth::requireAdmin()` → 403. Страницы — статичные файлы, поэтому `requirePageUser()` / `requirePageAdmin()` в браузере лишь для удобства уводят гостей, а настоящая защита — проверка API при каждом запросе. Скрытая ссылка в меню никогда не бывает единственной защитой. | `backend/app/Core/Auth.php`, контроллеры, `frontend/js/core/auth.js` | TC-09, TC-16 |
+| **Данные других пользователей** | Бронь / отзыв сначала загружается, затем проверяется: только владелец или админ. Чужая запись отвечает **404 (не 403)**, поэтому нельзя узнать, какие id существуют. | `BookingService::findVisibleBooking()`, `cancelByCustomer()`, `ReviewService` | TC-15 |
+| **Бизнес-правила на сервере** | Итоговая цена считается на сервере (присланная браузером цена игнорируется); свободные места, сезон и смена статусов проверяются в `BookingService`. | `BookingService` | TC-12, TC-13, TC-20 |
+| **Управление сессией** | Cookie HttpOnly + SameSite=Lax (Secure на HTTPS), строгий режим, новый идентификатор сессии после входа (останавливает фиксацию сессии), забывается после 2 часов без активности. Пользователь заново читается из базы при каждом запросе, поэтому удалённый аккаунт или изменённая роль действуют сразу. | `backend/app/Core/Session.php`, `Auth::logIn()` | TC-04 |
+| **Выход** | Удаляет данные сессии на сервере и cookie в браузере. | `Session::destroy()`, `AccountController::logOut()` | — |
+| **Подбор пароля** | 5 неверных паролей → вход заблокирован на 5 минут (429). Одно и то же сообщение для «нет такой почты» и «неверный пароль», поэтому почты нельзя проверять по одной. | `AccountService::logIn()` | TC-04, TC-24 |
+| **Сброс пароля** | Случайный 64-символьный токен, хранится только его SHA-256-хэш, действует 1 час, срабатывает один раз. Ответ одинаков независимо от того, существует ли почта. | `AccountService`, `PasswordResetRepository` | TC-23 |
+| **Открытый редирект** | `?next=` после входа принимает только страницы этого сайта (без `//`, `:` и ведущего `/`). | `getPageAfterLogin()` в `frontend/js/core/auth.js` | — |
+| **Приватные файлы** | Сайт (`frontend/`) содержит только публичные файлы. `router.php` / `.htaccess` бэкенда отвечают 404 на всё, кроме `/api/...`, и скрывают `app/`, `database/`, `tests/`, `config.local.php`, файлы с точки. | `backend/router.php`, `backend/.htaccess`, `dev-router.php` | TC-22 |
+| **Секреты** | Пароль базы данных лежит в `backend/config.local.php` (он в `.gitignore`) или в переменных окружения на Render, но никогда не в коде. | `backend/app/config.php` | — |
+| **Минимальные привилегии** | Сайт подключается как `tropa_app`, который может менять строки, но не может удалять или изменять таблицы. | `backend/database/setup.php` | см. DATABASE.md §7 |
+| **Детали ошибок** | Посетители получают короткое сообщение; технические подробности идут в лог сервера. `display_errors` выключен. | `backend/app/Core/ErrorHandler.php` | TC-08 |
+| **Ошибки базы данных** | Неверные данные, дошедшие до PostgreSQL (нарушения уникальности / check / внешнего ключа), превращаются в 409 / 400 с понятным сообщением; недоступная база отвечает 503 с коротким JSON-сообщением, которое показывает сайт. | `ErrorHandler::fromDatabaseError()` | — |
 
-## Known limits (good to mention honestly)
+## Известные ограничения (о них стоит честно сказать)
 
-* The login lock is kept in the session, so a bot that throws away its cookie can keep trying.
-  A real website would also count attempts per IP address in the database.
-* In development mode the password reset link is shown on the page (there is no mail server).
-  With `'env' => 'production'` it is only written to the server log.
-* HTTPS is the job of the hosting; the session cookie becomes `Secure` automatically on HTTPS.
+* Блокировка входа хранится в сессии, поэтому бот, который выбрасывает свой cookie, может продолжать попытки.
+  Настоящий сайт дополнительно считал бы попытки по IP-адресу в базе данных.
+* В режиме разработки ссылка сброса пароля показывается на странице (почтового сервера нет).
+  При `'env' => 'production'` она только записывается в лог сервера.
+* HTTPS — задача хостинга; cookie сессии автоматически становится `Secure` при HTTPS.
