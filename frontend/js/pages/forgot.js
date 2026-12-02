@@ -7,7 +7,9 @@
 const emailForm = document.getElementById("forgot-form");
 const passwordForm = document.getElementById("reset-form");
 const alertBox = document.getElementById("form-alert");
-const resetToken = getParam("token");
+// The token is 64 letters/digits (a-f, 0-9). If the link was copied with something extra at
+// the end (a space, a piece of the log line), keep only the real 64 characters.
+const resetToken = (getParam("token") ?? "").trim().match(/^[a-f0-9]{64}/i)?.[0] ?? getParam("token");
 
 const emailRules = {
   email: [required("Enter the email you registered with"), isEmail()]
