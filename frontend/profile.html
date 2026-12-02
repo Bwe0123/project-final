@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My profile — Tropa</title>
+  <meta name="description" content="Your details, travel preferences, saved trips and bookings.">
+  <link rel="icon" href="/images/brand/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/profile.css">
+</head>
+<body data-nav="profile">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" id="site-header"></header>
+
+  <main id="main" hidden>
+    <section class="page-head">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/index.html">Home</a> / My profile</nav>
+        <h1>My profile</h1>
+        <p>Your details, travel preferences and all your bookings.</p>
+      </div>
+    </section>
+
+    <section class="section-tight">
+      <div class="container profile-layout">
+        <aside class="form-card profile-card" id="profile-card"></aside>
+
+        <div>
+          <section class="panel" id="edit-panel" hidden>
+            <div class="panel-head"><h2>Edit profile</h2></div>
+            <div class="alert alert-error" id="form-alert" role="alert" hidden></div>
+            <form id="edit-form" novalidate>
+              <div class="field">
+                <span class="field-label">Photo</span>
+                <div class="photo-picker">
+                  <img class="photo-preview" id="photo-preview" src="/images/ui/avatar-empty.svg" alt="">
+                  <input type="file" id="photo" name="photo" accept="image/*" aria-label="New profile photo">
+                  <button type="button" class="btn btn-ghost btn-sm" id="remove-photo">Remove</button>
+                </div>
+                <p class="field-error"></p>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="firstName">First name</label>
+                  <input type="text" id="firstName" name="firstName" autocomplete="given-name">
+                  <p class="field-error"></p>
+                </div>
+                <div class="field">
+                  <label for="lastName">Last name</label>
+                  <input type="text" id="lastName" name="lastName" autocomplete="family-name">
+                  <p class="field-error"></p>
+                </div>
+              </div>
+              <div class="field">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" autocomplete="email">
+                <p class="field-error"></p>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="phone">Phone <span class="optional">(optional)</span></label>
+                  <input type="tel" id="phone" name="phone" autocomplete="tel" placeholder="+7 701 123 45 67">
+                  <p class="field-error"></p>
+                </div>
+                <div class="field">
+                  <label for="birthDate">Date of birth <span class="optional">(optional)</span></label>
+                  <input type="date" id="birthDate" name="birthDate">
+                  <p class="field-error"></p>
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="password">New password <span class="optional">(leave empty to keep)</span></label>
+                  <input type="password" id="password" name="password" autocomplete="new-password">
+                  <p class="field-error"></p>
+                </div>
+                <div class="field">
+                  <label for="confirmPassword">Repeat new password</label>
+                  <input type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password">
+                  <p class="field-error"></p>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Save changes</button>
+              <button type="button" class="btn btn-ghost" id="cancel-edit">Cancel</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>My travel preferences</h2>
+              <a href="/pages/recommend.html?show=1">Update &rarr;</a>
+            </div>
+            <div id="prefs"></div>
+          </section>
+
+          <section class="panel" id="saved">
+            <div class="panel-head">
+              <h2>Saved trips <span class="muted" id="saved-count"></span></h2>
+              <a href="/pages/adventures.html">Find more &rarr;</a>
+            </div>
+            <div id="saved-list"></div>
+          </section>
+
+          <section class="panel" id="bookings">
+            <div class="panel-head">
+              <h2>My bookings <span class="muted" id="bookings-count"></span></h2>
+              <a href="/pages/adventures.html">Book another trip &rarr;</a>
+            </div>
+            <div class="table-wrap">
+              <table class="table-nowrap">
+                <thead>
+                  <tr><th>ID</th><th>Adventure</th><th>Date</th><th>People</th><th>Total</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
+                </thead>
+                <tbody id="bookings-body"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+
+  <script src="/js/data/constants.js"></script>
+  <script src="/js/core/utils.js"></script>
+  <script src="/js/core/api.js"></script>
+  <script src="/js/core/auth.js"></script>
+  <script src="/js/core/validation.js"></script>
+  <script src="/js/components/avatar.js"></script>
+  <script src="/js/components/toast.js"></script>
+  <script src="/js/components/loader.js"></script>
+  <script src="/js/components/adventure-card.js"></script>
+  <script src="/js/components/layout.js"></script>
+  <script src="/js/pages/profile.js"></script>
+</body>
+</html>

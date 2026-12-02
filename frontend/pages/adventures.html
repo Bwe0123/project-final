@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>All adventures — Tropa</title>
+  <meta name="description" content="Search and filter all hiking, rafting, ski, horse riding and camping trips.">
+  <link rel="icon" href="/images/brand/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/catalog.css">
+</head>
+<body data-nav="adventures">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" id="site-header"></header>
+
+  <main id="main">
+    <section class="page-head">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/index.html">Home</a> / Adventures</nav>
+        <h1>All adventures</h1>
+        <p>Every route we run with local guides. Search by name or place, or narrow it down with the filters.</p>
+      </div>
+    </section>
+
+    <section class="section-tight">
+      <div class="container">
+        <form class="filters" id="filter-form" role="search" novalidate>
+          <div class="search-row">
+            <label for="q" class="visually-hidden">Search</label>
+            <input type="search" id="q" name="q" maxlength="100" placeholder="Search: lake, canyon, Charyn, horse...">
+            <button type="submit" class="btn btn-dark">Search</button>
+          </div>
+          <div class="filter-row">
+            <div>
+              <label for="category">Activity</label>
+              <select id="category" name="category">
+                <option value="">All</option>
+                <!-- the activities come from GET /api/lookups (js/pages/adventures.js) -->
+              </select>
+            </div>
+            <div>
+              <label for="difficulty">Difficulty</label>
+              <select id="difficulty" name="difficulty">
+                <option value="">Any</option>
+                <option value="easy">Easy</option>
+                <option value="moderate">Moderate</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
+            <div>
+              <label for="maxPrice">Max price</label>
+              <select id="maxPrice" name="maxPrice">
+                <option value="">Any price</option>
+                <option value="15000">up to 15 000 ₸</option>
+                <option value="30000">up to 30 000 ₸</option>
+                <option value="50000">up to 50 000 ₸</option>
+                <option value="80000">up to 80 000 ₸</option>
+              </select>
+            </div>
+            <div>
+              <label for="month">Month</label>
+              <select id="month" name="month">
+                <option value="">Any month</option>
+                <option value="1">Jan</option>
+                <option value="2">Feb</option>
+                <option value="3">Mar</option>
+                <option value="4">Apr</option>
+                <option value="5">May</option>
+                <option value="6">Jun</option>
+                <option value="7">Jul</option>
+                <option value="8">Aug</option>
+                <option value="9">Sep</option>
+                <option value="10">Oct</option>
+                <option value="11">Nov</option>
+                <option value="12">Dec</option>
+              </select>
+            </div>
+            <div>
+              <label for="sort">Sort by</label>
+              <select id="sort" name="sort">
+                <option value="rating">Top rated</option>
+                <option value="popular">Most booked</option>
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
+                <option value="days">Shortest first</option>
+                <option value="newest">Newest</option>
+              </select>
+            </div>
+          </div>
+        </form>
+
+        <div class="results-bar">
+          <strong id="result-count" aria-live="polite"></strong>
+          <button type="button" class="btn btn-ghost btn-sm" id="reset-filters">Clear filters</button>
+        </div>
+
+        <div class="card-grid" id="adventure-grid"></div>
+        <nav class="pagination" id="pagination" aria-label="Pages of results"></nav>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+
+  <script src="/js/data/constants.js"></script>
+  <script src="/js/core/utils.js"></script>
+  <script src="/js/core/api.js"></script>
+  <script src="/js/core/auth.js"></script>
+  <script src="/js/core/validation.js"></script>
+  <script src="/js/components/avatar.js"></script>
+  <script src="/js/components/toast.js"></script>
+  <script src="/js/components/loader.js"></script>
+  <script src="/js/components/adventure-card.js"></script>
+  <script src="/js/components/layout.js"></script>
+  <script src="/js/pages/adventures.js"></script>
+</body>
+</html>

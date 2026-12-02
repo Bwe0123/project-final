@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create an account — Tropa</title>
+  <meta name="description" content="Create a free account to save your travel preferences and book trips.">
+  <link rel="icon" href="/images/brand/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/auth.css">
+</head>
+<body data-nav="">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" id="site-header"></header>
+
+  <main id="main">
+    <div class="auth-layout">
+      <div class="auth-photo">
+      <blockquote>
+        "We picked Kolsai because the quiz said it was a step up for us. It was — and it was the best weekend of the summer."
+        <cite>Dana, booked 2 trips</cite>
+      </blockquote>
+    </div>
+      <section class="auth-panel">
+        <div class="auth-box">
+          <h1>Create account</h1>
+          <p class="lead">Save your answers, book trips and keep track of them in one place.</p>
+
+          <div class="alert alert-error" id="form-alert" role="alert" hidden></div>
+
+          <form id="register-form" novalidate>
+            <div class="field-row">
+              <div class="field">
+                <label for="firstName">First name</label>
+                <input type="text" id="firstName" name="firstName" autocomplete="given-name">
+                <p class="field-error"></p>
+              </div>
+              <div class="field">
+                <label for="lastName">Last name</label>
+                <input type="text" id="lastName" name="lastName" autocomplete="family-name">
+                <p class="field-error"></p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="email">Email</label>
+              <input type="email" id="email" name="email" autocomplete="email" placeholder="name@mail.com">
+              <p class="field-error"></p>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="phone">Phone <span class="optional">(optional)</span></label>
+                <input type="tel" id="phone" name="phone" autocomplete="tel" placeholder="+7 701 123 45 67">
+                <p class="field-error"></p>
+              </div>
+              <div class="field">
+                <label for="birthDate">Date of birth <span class="optional">(optional)</span></label>
+                <input type="date" id="birthDate" name="birthDate">
+                <p class="field-error"></p>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Profile photo <span class="optional">(optional)</span></span>
+              <div class="photo-picker">
+                <img class="photo-preview" id="photo-preview" src="/images/ui/avatar-empty.svg" alt="">
+                <input type="file" id="photo" name="photo" accept="image/*" aria-label="Profile photo">
+              </div>
+              <p class="field-error"></p>
+            </div>
+
+            <div class="field">
+              <label for="password">Password</label>
+              <input type="password" id="password" name="password" autocomplete="new-password">
+              <p class="field-hint">At least 8 characters, with letters and numbers.</p>
+              <p class="field-error"></p>
+            </div>
+
+            <div class="field">
+              <label for="confirmPassword">Confirm password</label>
+              <input type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password">
+              <p class="field-error"></p>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Register</button>
+          </form>
+
+          <div class="auth-links">
+            <p>Already have an account? <a href="/login.html">Log in</a></p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+
+  <script src="/js/data/constants.js"></script>
+  <script src="/js/core/utils.js"></script>
+  <script src="/js/core/api.js"></script>
+  <script src="/js/core/auth.js"></script>
+  <script src="/js/core/validation.js"></script>
+  <script src="/js/components/avatar.js"></script>
+  <script src="/js/components/toast.js"></script>
+  <script src="/js/components/loader.js"></script>
+  <script src="/js/components/adventure-card.js"></script>
+  <script src="/js/components/layout.js"></script>
+  <script src="/js/pages/register.js"></script>
+</body>
+</html>

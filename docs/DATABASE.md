@@ -2,10 +2,10 @@
 
 * **DBMS:** PostgreSQL 14 or newer (developed on PostgreSQL 19).
 * **Database:** `tropa`, **13 related tables**.
-* **Files:** [`database/schema.sql`](../database/schema.sql) (tables and constraints),
-  [`database/seed.sql`](../database/seed.sql) (test data),
-  [`database/queries.sql`](../database/queries.sql) (the queries of the app, ready for pgAdmin),
-  [`database/setup.php`](../database/setup.php) (creates everything in one command).
+* **Files:** [`backend/database/schema.sql`](../backend/database/schema.sql) (tables and constraints),
+  [`backend/database/seed.sql`](../backend/database/seed.sql) (test data),
+  [`backend/database/queries.sql`](../backend/database/queries.sql) (the queries of the app, ready for pgAdmin),
+  [`backend/database/setup.php`](../backend/database/setup.php) (creates everything in one command).
 
 ## 1. ER diagram
 
@@ -134,12 +134,12 @@ number of rows in `bookings` and `booking_status_history` did not change.
 
 ## 7. Database users — least privilege
 
-`database/setup.php` creates two kinds of access:
+`backend/database/setup.php` creates two kinds of access:
 
 | User | Used by | Rights |
 |---|---|---|
 | `postgres` (superuser) | only `setup.php`, once | creates the role, the database and the tables |
-| `tropa_app` | the website (`config.local.php`) | `SELECT, INSERT, UPDATE, DELETE, TRUNCATE` on the tables, `USAGE, UPDATE` on the id sequences — **cannot drop or alter tables** |
+| `tropa_app` | the API (`backend/config.local.php`, or `DATABASE_URL` on Render) | `SELECT, INSERT, UPDATE, DELETE, TRUNCATE` on the tables, `USAGE, UPDATE` on the id sequences — **cannot drop or alter tables** |
 
 So even a bug in the website could never drop a table. You can check it:
 `DROP TABLE messages;` as `tropa_app` → `ERROR: must be owner of table messages`.
@@ -164,12 +164,12 @@ adventures with a `JOIN`, using the same formula as the application.
 
 **Automatic (recommended):**
 ```bash
-cp config.example.php config.local.php    # then choose a password for tropa_app inside
-php database/setup.php                    # asks for the password of "postgres"
+cp backend/config.example.php backend/config.local.php    # then choose a password for tropa_app inside
+php backend/database/setup.php                    # asks for the password of "postgres"
 ```
 
 **Manual, in pgAdmin:**
 1. Right-click *Databases* → *Create* → *Database…* → name `tropa`.
-2. Select `tropa` → *Tools* → *Query Tool* → open `database/schema.sql` → run (F5).
-3. Do the same with `database/seed.sql`.
-4. In `config.local.php` set `'user' => 'postgres'` and your postgres password.
+2. Select `tropa` → *Tools* → *Query Tool* → open `backend/database/schema.sql` → run (F5).
+3. Do the same with `backend/database/seed.sql`.
+4. In `backend/config.local.php` set `'user' => 'postgres'` and your postgres password.

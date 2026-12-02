@@ -1,6 +1,9 @@
 # local settings with passwords
-config.local.php
+backend/config.local.php
 
 # system files
 .DS_Store
 *.log
+
+# Vercel (created by "vercel link")
+.vercel

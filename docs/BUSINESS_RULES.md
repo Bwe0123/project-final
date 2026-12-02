@@ -25,13 +25,13 @@ the database on **every** request, so a changed role works immediately.
 | Change booking status, manage users and messages, see reports, reset demo data | — | — | ✓ |
 
 **Enforcement:** `Auth::requireUser()` (401) and `Auth::requireAdmin()` (403) are the first line of
-each protected controller method; pages use `Auth::requireUserOnPage()` / `requireAdminOnPage()`
-(redirects). The menu is also built per role, but hiding a link is never the protection.
+each protected controller method of the API. The static pages also send guests away (`requirePageUser()` / `requirePageAdmin()` in
+`frontend/js/core/auth.js`) and the menu is built per role, but hiding a link is never the protection.
 **Tests:** TC-09, TC-15, TC-16.
 
 Two safety rules for administrators: an admin **cannot change the role** or **delete the account of
 themselves** (so the last admin can't lock everyone out) — TC-21. To make the first admin use
-`php database/make-admin.php <email>`.
+`php backend/database/make-admin.php <email>`.
 
 ## 2. Accounts
 
@@ -74,7 +74,7 @@ total = price × people
 All amounts are tenge. The server counts the total itself (`BookingService::calculateTotal`);
 a price sent by the browser is ignored (TC-13). The trip's title and price are **copied** into the
 booking, so later price changes or deleting the trip don't change old bookings.
-The JavaScript shows the same formula live (`js/pages/booking.js`, constants in `js/data/constants.js`).
+The JavaScript shows the same formula live (`frontend/js/pages/booking.js`, constants in `frontend/js/data/constants.js`).
 
 ### 3.3 Statuses
 
@@ -108,7 +108,7 @@ stateDiagram-v2
 
 ## 5. Recommendation algorithm ("Find my trip")
 
-The main feature. It runs **in the browser** ([`js/services/recommendation.js`](../js/services/recommendation.js)):
+The main feature. It runs **in the browser** ([`frontend/js/services/recommendation.js`](../frontend/js/services/recommendation.js)):
 the quiz page loads all adventures once (`GET /adventures`), scores every one of them and shows the
 results at once, without a request per answer. The pure logic has no HTML.
 
@@ -179,7 +179,7 @@ The sort name picks one of **fixed** ORDER BY texts from a list; the browser's v
 
 ## 7. Admin reports
 
-Rendered on the server in `admin.php` for a chosen period (`?from=YYYY-MM-DD&to=YYYY-MM-DD`, default:
+Loaded from `GET /api/admin/reports` and shown in the Reports section of `admin.html` for a chosen period (`?from=YYYY-MM-DD&to=YYYY-MM-DD`, default:
 the current year; start after end → error message). Every report is one SQL query — see
 [SQL_QUERIES.md](SQL_QUERIES.md): monthly bookings and revenue (Q8), top trips by revenue (Q9),
 performance per activity with % cancelled (Q10), customers who spent more than the average (Q11),

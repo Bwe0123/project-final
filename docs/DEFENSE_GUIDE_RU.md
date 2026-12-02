@@ -8,9 +8,9 @@
 
 1. PostgreSQL должен быть запущен (если pgAdmin подключается к серверу — значит, работает).
    База **tropa** уже создана и заполнена.
-2. В терминале, в папке проекта:
+2. В терминале, в корневой папке проекта (сайт и API на одном адресе):
    ```bash
-   php -S localhost:8000 router.php
+   php -S localhost:8000 dev-router.php
    ```
 3. Открыть **http://localhost:8000**
 
@@ -21,12 +21,12 @@
 | Пользователь | `timur.s@example.com` | `tropa2026` |
 
 Если данные «испортились» во время тестов: **Admin → Settings → Reset demo data**
-(или в терминале: `php database/setup.php` — создаст всё заново).
+(или в терминале: `php backend/database/setup.php` — создаст всё заново).
 
 Сделать **свой** аккаунт админом (сначала зарегистрируйся на сайте, потом обнови страницу):
 ```bash
-php database/make-admin.php твой@email.com          # станет admin
-php database/make-admin.php твой@email.com user     # обратно обычный пользователь
+php backend/database/make-admin.php твой@email.com          # станет admin
+php backend/database/make-admin.php твой@email.com user     # обратно обычный пользователь
 ```
 То же самое в pgAdmin (Query Tool → F5):
 `UPDATE users SET role = 'admin' WHERE lower(email) = lower('твой@email.com');`
@@ -51,26 +51,27 @@ Reset demo data удаляет аккаунты, которых нет в тес
 **Нарисовать или показать схему:**
 
 ```
-Браузер ──страница──▶ pages/*.php (Page Controller) ──▶ app/Views (шаблон) ──HTML──▶ браузер
-Браузер ──fetch /api/…──▶ api/index.php ─▶ Router ─▶ Controller ─▶ Service ─▶ Repository ─▶ PostgreSQL
-        ◀─────────────────────────────────── JSON ◀──────────────────────────────────────┘
+Браузер ──страница──▶ frontend/*.html (статика, Vercel) ── скрипты делают fetch /api/… ──▶
+        ──/api/…──▶ Vercel rewrite ──▶ backend/api/index.php (Render)
+                    ─▶ Router ─▶ Controller ─▶ Service ─▶ Repository ─▶ PostgreSQL
+        ◀────────────────────────────────── JSON ◀──────────────────────────────────────┘
 ```
 
-**Что сказать:** «Код разделён на слои, у каждого одна задача:
+**Что сказать:** «Проект — две независимые части в одном репозитории: **frontend** (статичные HTML/JS/CSS на Vercel) и **backend** (PHP JSON API + PostgreSQL на Render). Vercel пересылает все `/api/...` на Render, поэтому для браузера это один адрес — cookie сессии и CSRF работают как обычно. Бэкенд разделён на слои, у каждого одна задача:
 * **Controller** проверяет, кто вызывает (гость / пользователь / админ), и проверяет данные;
 * **Service** — бизнес-правила: цена, свободные места, статусы брони, транзакции;
 * **Repository** — весь SQL проекта, только prepared statements;
-* **View** — только HTML, каждое значение экранируется функцией `e()`.»
+* **Frontend** — страницы статичные, скрипт каждой страницы берёт данные из API и строит HTML, каждое значение экранируется функцией `escapeHtml()`.»
 
 **Паттерны (одно предложение на каждый):**
 
 | Паттерн | Что это | Где у нас |
 |---|---|---|
-| **Front Controller** | все API-запросы приходят в один файл | `api/index.php` |
-| **Router** | таблица «метод + адрес → метод контроллера» | `app/Core/Router.php`, `app/routes.php` |
-| **MVC** (Page Controller + Template View) | страница загружает данные, шаблон их показывает | `pages/details.php` + `app/Views/pages/details.php` |
-| **Repository** | весь SQL в отдельных классах | `app/Repositories/*` |
-| **Service Layer** | бизнес-логика отдельно от HTTP и SQL | `app/Services/BookingService.php` |
+| **Front Controller** | все API-запросы приходят в один файл | `backend/api/index.php` |
+| **Router** | таблица «метод + адрес → метод контроллера» | `backend/app/Core/Router.php`, `backend/app/routes.php` |
+| **Статика + API** (клиент–сервер) | страница — статичный HTML, скрипт загружает данные из API и строит страницу; бэкенд HTML не отдаёт | `frontend/pages/details.html` + `frontend/js/pages/details.js` |
+| **Repository** | весь SQL в отдельных классах | `backend/app/Repositories/*` |
+| **Service Layer** | бизнес-логика отдельно от HTTP и SQL | `backend/app/Services/BookingService.php` |
 | **Singleton** | одно подключение к БД на весь запрос | `Database::connection()` |
 | **Value Object** | фильтры каталога — один проверенный объект | `AdventureSearch`, `ReportPeriod` |
 | **Guard clauses** | проверка прав первой строкой метода | `Auth::requireAdmin()` |
@@ -114,9 +115,9 @@ Reset demo data удаляет аккаунты, которых нет в тес
 * Нажать **♥ Save** → **My profile** → блок **Saved trips** → **Remove** (элемент исчезает из DOM).
 
 ### 4.7 Защита чужих данных и прав
-* Открыть `http://localhost:8000/pages/confirmation.php?id=10001` (чужая бронь) → **404**.
-* Открыть `http://localhost:8000/admin.php` под Dana → перебросит на главную с сообщением
-  «The admin panel is only for administrators».
+* Открыть `http://localhost:8000/pages/confirmation.html?id=10001` (чужая бронь) → страница покажет «not found» (API ответил **404**).
+* Открыть `http://localhost:8000/admin.html` под Dana → перебросит на главную с сообщением
+  «The admin panel is only for administrators». А запрос `/api/admin/stats` под Dana вернёт **403**.
 * Сказать: «права проверяются **на сервере** при каждом запросе, скрыть кнопку недостаточно».
 
 ### 4.8 Админ-панель
@@ -135,10 +136,10 @@ Reset demo data удаляет аккаунты, которых нет в тес
 ### 4.9 База данных в pgAdmin
 * Servers → PostgreSQL 19 → Databases → **tropa** → Schemas → public → **Tables** (13 штук).
 * ER-диаграмма: правой кнопкой по базе **tropa** → **ERD For Database**.
-* Tools → **Query Tool** → открыть `database/queries.sql` → выделить один запрос (например Q11) → **F5**.
+* Tools → **Query Tool** → открыть `backend/database/queries.sql` → выделить один запрос (например Q11) → **F5**.
 
 ### 4.10 Тесты
-* Во втором терминале: `php tests/run-tests.php` → **Passed: 24, failed: 0**.
+* Во втором терминале: `php backend/tests/run-tests.php` → **Passed: 25, failed: 0**.
 
 ---
 
@@ -146,16 +147,17 @@ Reset demo data удаляет аккаунты, которых нет в тес
 
 | Что | Где |
 |---|---|
-| Страницы (контроллеры) | `index.php`, `login.php`, `profile.php`, `admin.php`, `pages/*.php` |
-| HTML-шаблоны | `app/Views/layout` (шапка, подвал), `app/Views/pages`, `app/Views/partials` |
-| Точка входа API | `api/index.php`, список маршрутов — `app/routes.php` |
-| Проверка прав, сессии, CSRF | `app/Core/Auth.php`, `Session.php`, `Csrf.php` |
-| Валидация на сервере | `app/Core/Validator.php` |
-| Бизнес-логика | `app/Services/BookingService.php`, `ReviewService.php`, `AccountService.php`, `AdventureService.php` |
-| Весь SQL | `app/Repositories/*`, отчёты — `ReportRepository.php` |
-| Таблицы и данные | `database/schema.sql`, `database/seed.sql`, запросы — `database/queries.sql` |
-| JavaScript | `js/core/api.js` (все fetch), `js/core/validation.js`, `js/pages/*.js` |
-| Тесты | `tests/run-tests.php`, описание — `docs/TESTING.md` |
+| Страницы (статичный HTML) | `frontend/index.html`, `login.html`, `profile.html`, `admin.html`, `frontend/pages/*.html` |
+| Шапка и подвал | `frontend/js/components/layout.js` |
+| Настройка Vercel → Render | `frontend/vercel.json`, `render.yaml` |
+| Точка входа API | `backend/api/index.php`, список маршрутов — `backend/app/routes.php` |
+| Проверка прав, сессии, CSRF | `backend/app/Core/Auth.php`, `Session.php`, `Csrf.php` |
+| Валидация на сервере | `backend/app/Core/Validator.php` |
+| Бизнес-логика | `backend/app/Services/BookingService.php`, `ReviewService.php`, `AccountService.php`, `AdventureService.php` |
+| Весь SQL | `backend/app/Repositories/*`, отчёты — `ReportRepository.php` |
+| Таблицы и данные | `backend/database/schema.sql`, `seed.sql`, запросы — `queries.sql` |
+| JavaScript | `frontend/js/core/api.js` (все fetch), `js/core/validation.js`, `js/pages/*.js` |
+| Тесты | `backend/tests/run-tests.php`, описание — `docs/TESTING.md` |
 
 ---
 
@@ -172,12 +174,12 @@ Reset demo data удаляет аккаунты, которых нет в тес
 — единственное место, где хэш вообще читается.
 
 **Как защищаетесь от XSS?**
-В PHP-шаблонах всё выводится через `e()` (`htmlspecialchars`), в JavaScript — через `escapeHtml()` или
-`textContent`. Тест TC-19: тур с названием `<script>alert(1)</script>` показывается как текст.
+Бэкенд отдаёт только JSON (`Content-Type: application/json`, `nosniff`), а сайт вставляет текст пользователей в страницу только через `escapeHtml()` или
+`textContent`. Тест TC-19: тур с названием `<script>alert(1)</script>` сохраняется и возвращается как обычный текст, на странице он показывается как текст.
 
 **Что такое CSRF и как вы защищаетесь?**
 Чужой сайт может заставить браузер отправить запрос на наш сайт — cookie сессии добавится сама.
-Поэтому на каждой странице есть секретный токен `<meta name="csrf-token">`, `api.js` отправляет его
+Поэтому у каждой сессии есть секретный токен: сайт получает его запросом `GET /api/csrf-token`, `api.js` отправляет его
 в заголовке `X-CSRF-Token`, и сервер отклоняет POST/PUT/PATCH/DELETE без правильного токена (403).
 Чужой сайт не может прочитать наш токен.
 
@@ -206,17 +208,17 @@ Reset demo data удаляет аккаунты, которых нет в тес
 
 **Где проверяются права? Почему недостаточно скрыть кнопку?**
 Кнопку можно обойти — отправить запрос из консоли или Postman. Поэтому первая строка каждого защищённого
-метода — `Auth::requireUser()` (401) или `Auth::requireAdmin()` (403); страницы `profile.php`,
-`admin.php` проверяют права до вывода HTML. Тест TC-16.
+метода API — `Auth::requireUser()` (401) или `Auth::requireAdmin()` (403); страницы `profile.html`,
+`admin.html` тоже отправляют гостей на вход (`requirePageUser()`), но это только удобство. Тест TC-16.
 
 **Почему цена считается на сервере?**
 Всё, что приходит из браузера, можно подделать. Тест TC-13 отправляет `"total": 1` — сервер его
 игнорирует и считает сам: цена × люди + аренда снаряжения + трансфер.
 
 **Как у вас работает AJAX?**
-`js/core/api.js`: `fetch()` → PHP-контроллер возвращает JSON → JavaScript строит HTML и вставляет его
+`frontend/js/core/api.js`: `fetch()` → PHP-контроллер возвращает JSON → JavaScript строит HTML и вставляет его
 в страницу. Пока ждём — спиннер, если пусто — сообщение, если ошибка — кнопка «Try again»
-(`js/components/loader.js`).
+(`frontend/js/components/loader.js`).
 
 **Как работает сессия и выход?**
 В браузере только случайный id сессии в cookie (HttpOnly — JavaScript его не прочитает, SameSite=Lax).
@@ -238,11 +240,11 @@ Reset demo data удаляет аккаунты, которых нет в тес
 таблицы. `DROP TABLE` от его имени → «must be owner of table».
 
 **Что будет, если упадёт база данных?**
-`ErrorHandler` превратит ошибку подключения в понятную страницу 503 «The database is not available
-right now»; API вернёт то же сообщение в JSON, AJAX-блоки покажут кнопку «Try again».
+`ErrorHandler` превратит ошибку подключения в ответ 503 «The database is not available
+right now» (JSON); блоки страницы покажут это сообщение и кнопку «Try again».
 
 **Как связаны проверки на клиенте и на сервере?**
-Клиент (`js/core/validation.js`) — для удобства: ошибка видна сразу. Сервер (`Validator`) — для
+Клиент (`frontend/js/core/validation.js`) — для удобства: ошибка видна сразу. Сервер (`Validator`) — для
 безопасности: проверяет всё заново и возвращает имя поля, а страница показывает сообщение под этим полем
 (`showServerError()`).
 
@@ -253,7 +255,7 @@ right now»; API вернёт то же сообщение в JSON, AJAX-бло�
 | Проблема | Что сделать |
 |---|---|
 | Страница «The database is not available» | запустить PostgreSQL (pgAdmin → сервер должен подключаться) |
-| «Address already in use» при запуске | `php -S localhost:8001 router.php` и открыть порт 8001 |
+| «Address already in use» при запуске | `php -S localhost:8001 dev-router.php` и открыть порт 8001 |
 | «Too many failed attempts» при входе | подождать 5 минут или открыть сайт в приватном окне |
 | «Your session has expired. Please reload the page» | обновить страницу (F5) |
 | Данные изменились после экспериментов | Admin → Settings → Reset demo data |

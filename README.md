@@ -14,13 +14,20 @@ after the trip. The administrator manages trips, bookings, users and messages an
 You need **PHP 8.1+** with `pdo_pgsql` and **PostgreSQL 14+** (pgAdmin is handy to look inside).
 
 ```bash
-cp config.example.php config.local.php   # 1. choose a password for the app user "tropa_app" inside
-php database/setup.php                   # 2. asks for the "postgres" password, creates everything
-php -S localhost:8000 router.php         # 3. start the website
+cp backend/config.example.php backend/config.local.php   # 1. choose a password for the app user "tropa_app" inside
+php backend/database/setup.php                           # 2. asks for the "postgres" password, creates everything
+php -S localhost:8000 dev-router.php                     # 3. start the website + API on one address
 ```
 
 Open **<http://localhost:8000>**. Or run everything in Docker: `docker compose up --build` →
-<http://localhost:8080>. More options (pgAdmin by hand, hosting): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+<http://localhost:8080>. More options (pgAdmin by hand, deploying Vercel + Render): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+The project is **two separate parts**, deployed separately:
+
+| Part | Folder | What it is | Goes to |
+|---|---|---|---|
+| Frontend | [`frontend/`](frontend) | static HTML + CSS + JavaScript, no build step | **Vercel** |
+| Backend | [`backend/`](backend) | PHP JSON API + PostgreSQL schema | **Render** |
 
 ### Test accounts
 
@@ -38,14 +45,14 @@ puts the original data back.
 **Make your own account an admin** (register on the site first, then reload the page after it):
 
 ```bash
-php database/make-admin.php your@email.com          # → admin
-php database/make-admin.php your@email.com user     # → back to a normal user
+php backend/database/make-admin.php your@email.com          # → admin
+php backend/database/make-admin.php your@email.com user     # → back to a normal user
 ```
 
 ### Tests
 
 ```bash
-php tests/run-tests.php        # 24 automated test cases, the website must be running
+php backend/tests/run-tests.php   # 25 automated test cases, the site (dev-router.php) must be running
 ```
 
 ## Documentation
@@ -58,64 +65,70 @@ Start with **[docs/README.md](docs/README.md)** — it tells you which file to r
 | [docs/API.md](docs/API.md) | every API endpoint: access, fields and limits, responses, errors, curl examples |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | layers, design patterns, the path of one request, folder map, clean code rules |
 | [docs/DATABASE.md](docs/DATABASE.md) | ER diagram, the 13 tables, constraints, transactions, least privilege |
-| [docs/SQL_QUERIES.md](docs/SQL_QUERIES.md) | the 14 advanced queries: features, code, page; ready to run: [database/queries.sql](database/queries.sql) |
+| [docs/SQL_QUERIES.md](docs/SQL_QUERIES.md) | the 14 advanced queries: features, code, page; ready to run: [backend/database/queries.sql](backend/database/queries.sql) |
 | [docs/FRONTEND.md](docs/FRONTEND.md) | page assembly, script load order, JavaScript and CSS conventions, how to add a page |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | settings, environment variables, constants, web server rules, logging |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | local, Docker and hosting setup |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | local, Docker, and deploying the frontend (Vercel) and the backend (Render) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | error messages and their fixes |
 | [docs/SECURITY.md](docs/SECURITY.md) | each security measure, its code and its test |
-| [docs/TESTING.md](docs/TESTING.md) | 24 test cases, 5 explained edge cases, manual checklist |
+| [docs/TESTING.md](docs/TESTING.md) | 25 test cases, 5 explained edge cases, manual checklist |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | every end-term requirement → where it is and how to show it |
 | [docs/DEFENSE_GUIDE_RU.md](docs/DEFENSE_GUIDE_RU.md) | шпаргалка для защиты на русском: что показать и что сказать |
 
 ## How it works (short)
 
 ```
-Browser ──page request──▶ index.php, pages/*.php (page controllers) ──▶ app/Views (templates) ──HTML──▶
-Browser ──fetch /api/…──▶ api/index.php ─▶ Router ─▶ Controller ─▶ Service ─▶ Repository ─▶ PostgreSQL
-        ◀──────────────────────────────────── JSON ◀──────────────────────────────────────────┘
+Browser ──page──▶ frontend/*.html (static files, Vercel) ── scripts fetch /api/… ──▶
+        ──/api/…──▶ Vercel rewrite ──▶ backend/api/index.php (Render)
+                    ─▶ Router ─▶ Controller ─▶ Service ─▶ Repository ─▶ PostgreSQL
+        ◀────────────────────────────────── JSON ◀────────────────────────────────┘
 ```
 
-* **Page controllers** check access and load data; **templates** contain only HTML.
+* The **frontend** is plain static files: every page is an `.html` file, the page script loads its data
+  from the API and builds the page. The header and footer come from `js/components/layout.js`.
+* `frontend/vercel.json` forwards every `/api/...` request to the Render backend, so for the browser
+  the website and the API share **one address** — the session cookie and CSRF protection work as usual.
 * **Controllers** check who is calling and validate the input; **services** hold the business rules
   and transactions; **repositories** hold all the SQL (prepared statements only).
-* The **JavaScript** builds the parts that change without reloading: the catalog with filters and pages,
-  reviews, ♥ Save, the booking form, the admin tables. Every block shows loading / empty / error states.
+* Every block that loads data shows loading / empty / error states.
 
-## Pages
+## Pages (all in `frontend/`)
 
 | Page | File | What it does |
 |---|---|---|
-| Home | `index.php` | hero with numbers from the database, activities with counts, popular trips; for users: greeting, next trip, personal picks |
-| Adventures | `pages/adventures.php` | catalog: search, 4 filters, 6 sort orders, pagination — all without reloading |
-| Details | `pages/details.php?id=…` | trip, season bar, what's included, ♥ Save, reviews (add / edit / delete), similar trips |
-| Find my trip | `pages/recommend.php` | the quiz and ranked results with reasons (main feature) |
-| Booking | `pages/booking.php?id=…` | date, people, extras, live price, free places on the date |
-| Confirmation | `pages/confirmation.php?id=…` | booking details and status history (owner or admin only) |
-| Profile | `profile.php` | edit profile and photo, quiz answers, saved trips, bookings (cancel, write a review) |
-| Admin | `admin.php` | dashboard, users, adventures CRUD, bookings, messages, reports, demo reset |
-| About, Contact, Privacy & terms | `pages/about.php`, `pages/contact.php`, `pages/legal.php` | info pages, contact form saved to the database |
-| Log in, Register, Forgot password | `login.php`, `register.php`, `forgot.php` | accounts, one-time reset link |
+| Home | `index.html` | hero with numbers from the database, activities with counts, popular trips; for users: greeting, next trip, personal picks |
+| Adventures | `pages/adventures.html` | catalog: search, 4 filters, 6 sort orders, pagination — all without reloading |
+| Details | `pages/details.html?id=…` | trip, season bar, what's included, ♥ Save, reviews (add / edit / delete), similar trips |
+| Find my trip | `pages/recommend.html` | the quiz and ranked results with reasons (main feature) |
+| Booking | `pages/booking.html?id=…` | date, people, extras, live price, free places on the date |
+| Confirmation | `pages/confirmation.html?id=…` | booking details and status history (owner or admin only) |
+| Profile | `profile.html` | edit profile and photo, quiz answers, saved trips, bookings (cancel, write a review) |
+| Admin | `admin.html` | dashboard, users, adventures CRUD, bookings, messages, reports, demo reset |
+| About, Contact, Privacy & terms | `pages/about.html`, `pages/contact.html`, `pages/legal.html` | info pages, contact form saved to the database |
+| Log in, Register, Forgot password | `login.html`, `register.html`, `forgot.html` | accounts, one-time reset link |
 
 ## Project structure
 
 ```
-api/index.php          the API front controller (all /api/... requests)
-app/                   the PHP application: Core, Controllers, Services, Repositories, Views
-database/              schema.sql, seed.sql, queries.sql, setup.php
-js/  css/  images/     the frontend
-pages/  *.php          page controllers
-tests/run-tests.php    automated tests
+frontend/              the website — deployed to Vercel
+  index.html  *.html  pages/*.html     the pages
+  js/  css/  images/                   scripts, styles, pictures
+  vercel.json                          forwards /api/... to the backend
+backend/               the API — deployed to Render
+  api/index.php        the API front controller (all /api/... requests)
+  app/                 the PHP application: Core, Controllers, Services, Repositories
+  database/            schema.sql, seed.sql, queries.sql, setup.php
+  tests/run-tests.php  automated tests
+  Dockerfile  .htaccess  router.php
 docs/                  documentation
-router.php .htaccess   web server rules (built-in server / Apache)
-Dockerfile docker-compose.yml
+docker-compose.yml     whole project locally: website + API + database
+dev-router.php         website + API on one address for `php -S`
+render.yaml            Render blueprint (API + database)
 ```
-
-A full map with explanations: [docs/ARCHITECTURE.md §5](docs/ARCHITECTURE.md#5-folder-map).
 
 ## Development notes
 
-`config.local.php` is in `.gitignore`, so the database password stays on your computer.
+`backend/config.local.php` is in `.gitignore`, so the database password stays on your computer.
 The code is the source of truth: when you change a route, rule, setting or table, update the matching
 file in `docs/` (the table is at the end of [docs/README.md](docs/README.md)).
 

@@ -1,14 +1,15 @@
 # API reference
 
 Everything the website does after the page has loaded goes through this JSON API.
-The routes are defined in [`app/routes.php`](../app/routes.php); every example response below was
-taken from the running application.
+The routes are defined in [`backend/app/routes.php`](../backend/app/routes.php); every example response below was
+taken from the running application. The API is the **backend** (PHP, Render); the website (`frontend/`, Vercel) is its client and
+reaches it through the Vercel rewrite `/api/*` → Render, so it calls the same `/api/...` address as the pages.
 
 ## 1. Conventions
 
 | | |
 |---|---|
-| **Base URL** | `/api` — e.g. `http://localhost:8000/api/adventures` (works in a sub-folder too: `/tropa/api/...`) |
+| **Base URL** | `/api` — e.g. `http://localhost:8000/api/adventures` locally, `https://<site>.vercel.app/api/adventures` (forwarded to Render) or `https://<service>.onrender.com/api/adventures` directly |
 | **Format** | JSON in, JSON out. Send `Content-Type: application/json` with a body. Responses use UTF-8, `Cache-Control: no-store` |
 | **Authentication** | PHP session cookie `TROPA_SESSION` (HttpOnly, SameSite=Lax). Log in with `POST /login`; the cookie is set automatically |
 | **CSRF** | Every `POST`, `PUT`, `PATCH`, `DELETE` must send the header `X-CSRF-Token`. `GET` needs no token. See §2 |
@@ -29,7 +30,7 @@ taken from the running application.
 
 ## 2. Calling the API from outside the browser (curl, Postman, tests)
 
-The browser gets the CSRF token from `<meta name="csrf-token">`. A script has no page, so it asks for it:
+The website itself does the same: `js/core/api.js` asks `GET /api/csrf-token` once, before its first request that changes data. A script does it by hand:
 
 ```bash
 JAR=/tmp/tropa.cookies
@@ -47,7 +48,7 @@ curl -s -b $JAR http://localhost:8000/api/bookings/mine
 ```
 
 The token belongs to the session and survives the login (the session id is regenerated, its data is kept).
-`tests/run-tests.php` does exactly this in its `Browser` class, and asks for a fresh token after logging in to be safe.
+`backend/tests/run-tests.php` does exactly this in its `Browser` class, and asks for a fresh token after logging in to be safe.
 
 ## 3. Errors
 
@@ -188,7 +189,7 @@ The answer is identical whether or not the email exists. The link is written to 
 `demoResetLink` contains it **only when `app.env` is not `production`** (there is no mail server).
 
 **`POST /password-reset/confirm`** — `{ "token", "password" }` → `{ "email": "…" }`. The token is the
-64-character value from the link (`forgot.php?token=…`); valid 1 hour, works once. Wrong/expired → `400`.
+64-character value from the link (`forgot.html?token=…` on the website, built from the `APP_URL` setting); valid 1 hour, works once. Wrong/expired → `400`.
 
 ### 5.2 Adventures
 
@@ -197,11 +198,23 @@ The answer is identical whether or not the email exists. The link is written to 
 | `GET /lookups` | anyone | categories (with number of trips) and regions, for filters and forms |
 | `GET /adventures` | anyone | all adventures (array of **Adventure**) |
 | `GET /adventures/search` | anyone | one page of the catalog |
+| `GET /home` | anyone | everything the home page shows: `numbers`, `categories`, `popular` |
 | `GET /adventures/{id}` | anyone | one **Adventure** |
+| `GET /adventures/{id}/similar` | anyone | up to 3 similar **Adventure**s ("You might also like"); `404` if the trip doesn't exist |
 | `GET /adventures/{id}/availability?date=` | anyone | free places on a date |
 | `POST /adventures` | admin | create |
 | `PUT /adventures/{id}` | admin | replace all fields |
 | `DELETE /adventures/{id}` | admin | delete (bookings stay with `adventureId: null`) |
+
+**`GET /home`**
+
+```json
+{ "numbers":    { "trips": 13, "cheapest": 9000, "longest": 3 },
+  "categories": [{ "code": "hiking", "name": "Hiking", "description": "lakes, canyons, glaciers", "count": 6 }],
+  "popular":    [ /* 6 Adventure, best rated first */ ] }
+```
+
+**`GET /adventures/{id}/similar`** → an array of **Adventure** (the same category first, then the best rated; the trip itself is not included).
 
 **`GET /lookups`**
 
@@ -326,13 +339,14 @@ See [BUSINESS_RULES.md](BUSINESS_RULES.md) for the reasoning behind these rules.
 | Method & path | Purpose |
 |---|---|
 | `GET /admin/stats` | dashboard numbers |
+| `GET /admin/reports?from=&to=` | the analytical reports for a period (default: the current year); `400` with field `from` if the period is reversed, or the date is wrong |
 | `GET /admin/users?q=` | users with booking statistics; `q` searches name and email |
 | `PATCH /admin/users/{id}` | `{ "role": "user" \| "admin" }`; you can't change your own role (`400`) |
 | `DELETE /admin/users/{id}` | delete a user with their bookings, reviews and favorites (cascade); you can't delete yourself (`400`) |
 | `GET /admin/messages` | contact-form messages: unread first, then newest first |
 | `PATCH /admin/messages/{id}` | `{ "isRead": true }` |
 | `DELETE /admin/messages/{id}` | delete a message |
-| `POST /admin/reset` | restore the original demo data (runs `database/seed.sql`; **all changes are lost**) |
+| `POST /admin/reset` | restore the original demo data (runs `backend/database/seed.sql`; **all changes are lost**) |
 
 **`GET /admin/stats`**
 
@@ -345,6 +359,18 @@ See [BUSINESS_RULES.md](BUSINESS_RULES.md) for the reasoning behind these rules.
 ```
 
 `upcoming` = departures in the next 60 days. `revenue` is the sum of `total` of **Confirmed** and **Completed** bookings (Pending and Cancelled are not money yet).
+
+**`GET /admin/reports?from=2026-01-01&to=2026-12-31`**
+
+```json
+{ "from": "2026-01-01", "to": "2026-12-31",
+  "monthlyRevenue": [ /* Q8: one row per month: bookings, travellers, revenue … */ ],
+  "topAdventures": [ /* Q9: top 5 by revenue */ ],
+  "categoryPerformance": [ /* Q10 */ ], "topCustomers": [ /* Q11 */ ],
+  "adventuresWithoutBookings": [ /* Q12 */ ], "regionSummary": [ /* Q13 (not limited by the period) */ ] }
+```
+
+See [SQL_QUERIES.md](SQL_QUERIES.md) for what each list contains. The Reports section of `admin.html` shows them (`js/pages/admin/reports.js`).
 
 **`GET /admin/users`** item:
 
@@ -374,5 +400,5 @@ See [BUSINESS_RULES.md](BUSINESS_RULES.md) for the reasoning behind these rules.
 
 ## 6. Where each endpoint is used
 
-The JavaScript client is [`js/core/api.js`](../js/core/api.js): one function per endpoint
-(`api.searchAdventures()`, `api.createBooking()`, …). Pages never call `fetch` themselves.
+The JavaScript client is [`frontend/js/core/api.js`](../frontend/js/core/api.js): one function per endpoint
+(`api.searchAdventures()`, `api.createBooking()`, `api.getHome()`, `api.getSimilar()`, `api.getReports()`, …). Pages never call `fetch` themselves.

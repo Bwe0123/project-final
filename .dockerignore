@@ -1,6 +1,0 @@
-# never copy local passwords or system files into the image
-config.local.php
-.git
-.claude
-.DS_Store
-*.zip

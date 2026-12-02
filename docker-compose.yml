@@ -1,16 +1,22 @@
-# Run the whole project (website + PostgreSQL) with one command:
+# Run the whole project (website + API + PostgreSQL) with one command:
 #
 #     docker compose up --build
+#
+# The project has two parts that are deployed separately:
+#   frontend/ — the static website   (on the internet: Vercel)
+#   backend/  — the PHP API          (on the internet: Render, with a PostgreSQL database)
+# Here they run side by side, and nginx does the same job as frontend/vercel.json:
+# it serves the website and forwards /api/... to the backend.
 #
 # Website:  http://localhost:8080
 # Database: localhost:5433, database "tropa", user "tropa_app" (password below) — open it in pgAdmin.
 # The tables and the test data are created automatically on the first start
-# (database/Dockerfile copies schema.sql and seed.sql into the PostgreSQL image).
+# (backend/database/Dockerfile copies schema.sql and seed.sql into the PostgreSQL image).
 # To start again with fresh data:  docker compose down -v
 
 services:
   database:
-    build: ./database
+    build: ./backend/database
     environment:
       POSTGRES_DB: tropa
       POSTGRES_USER: tropa_app
@@ -21,8 +27,8 @@ services:
     ports:
       - "5433:5432"
 
-  website:
-    build: .
+  backend:
+    build: ./backend
     environment:
       APP_ENV: development
       DB_HOST: database
@@ -30,10 +36,20 @@ services:
       DB_NAME: tropa
       DB_USER: tropa_app
       DB_PASSWORD: tropa_docker_password
+      DB_SSLMODE: prefer
+      APP_URL: http://localhost:8080
+    depends_on:
+      - database
+
+  frontend:
+    image: nginx:alpine
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
       - "8080:80"
     depends_on:
-      - database
+      - backend
 
 volumes:
   database-data:

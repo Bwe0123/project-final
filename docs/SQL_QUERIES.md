@@ -1,10 +1,10 @@
 # SQL queries — what, where and why
 
-All queries of the application are in the repositories (`app/Repositories`).
+All queries of the application are in the repositories (`backend/app/Repositories`).
 The same queries with example values, ready to run in **pgAdmin → Query Tool**, are in
-[`database/queries.sql`](../database/queries.sql). The numbers Q1–Q14 are the same in both files.
+[`backend/database/queries.sql`](../backend/database/queries.sql). The numbers Q1–Q14 are the same in both files.
 
-Every query is a **prepared statement**: the PHP code sends the SQL with placeholders
+Every query is a **prepared statement**: the PHP code (backend) sends the SQL with placeholders
 (`:text`, `:from`) and the values separately, so user input can never change the SQL.
 
 ## 1. Requirements coverage
@@ -21,26 +21,26 @@ Every query is a **prepared statement**: the PHP code sends the SQL with placeho
 | Date-based queries and statistical reports | Q7 (next 60 days), Q8 (per month), Q9–Q12 (period `BETWEEN :from AND :to`) |
 | ≥ 3 queries combining several tables **and** aggregates | Q1, Q5, Q7, Q9, Q10, Q11, Q13 |
 | Transaction | Part 3 of `queries.sql`; `BookingService`, `AdventureService`, `AccountService` |
-| Results shown in the application | every query below is used on a page (column "Shown on") |
+| Results shown in the application | every query below is used on a page of the website (column "Shown on") |
 
 ## 2. The queries
 
 | # | What it answers | SQL features | Code | Shown on |
 |---|---|---|---|---|
-| Q1 | One page of the catalog with filters and sorting | 3 JOINs, LEFT JOIN, AVG, COUNT, `EXISTS` subquery, `json_agg` subqueries, ILIKE, 5 optional conditions, ORDER BY whitelist, LIMIT/OFFSET | `AdventureRepository::search()` | Catalog (`pages/adventures.php`) |
+| Q1 | One page of the catalog with filters and sorting | 3 JOINs, LEFT JOIN, AVG, COUNT, `EXISTS` subquery, `json_agg` subqueries, ILIKE, 5 optional conditions, ORDER BY whitelist, LIMIT/OFFSET | `AdventureRepository::search()` | Catalog (`pages/adventures.html` ← `GET /api/adventures/search`) |
 | Q2 | How many trips match the filters | JOIN, COUNT, the same WHERE | `AdventureRepository::search()` | "13 adventures" + page buttons |
-| Q3 | Every activity with its number of trips | LEFT JOIN, COUNT, GROUP BY | `LookupRepository::findCategoriesWithCounts()` | Home categories, catalog filter "Hiking (6)", quiz chips |
+| Q3 | Every activity with its number of trips | LEFT JOIN, COUNT, GROUP BY | `LookupRepository::findCategoriesWithCounts()` | Home categories (`GET /api/home`), catalog filter "Hiking (6)", quiz chips |
 | Q4 | Average rating and stars 5…1 of a trip | AVG, COUNT, `COUNT(*) FILTER (WHERE …)` | `ReviewRepository::findSummary()` | Reviews block on the details page |
 | Q5 | Users with number of bookings, money spent, last trip | LEFT JOIN, COUNT, SUM … FILTER, MAX, GROUP BY, ILIKE | `UserRepository::findAllWithBookingStats()` | Admin → Users |
 | Q6 | Free places of a trip on a date | SUM, several conditions | `BookingRepository::countBookedPeople()` | Booking form ("3 of 6 places left") and the booking transaction |
-| Q7 | Departures in the next 60 days and places left | date range from `CURRENT_DATE`, JOIN, GROUP BY two columns, SUM | `ReportRepository::findUpcomingDepartures()` | Admin → Dashboard |
-| Q8 | Bookings, travellers and revenue per month | `date_trunc`, GROUP BY, COUNT/SUM/AVG with FILTER, BETWEEN | `ReportRepository::findMonthlyRevenue()` | Admin → Reports |
+| Q7 | Departures in the next 60 days and places left | date range from `CURRENT_DATE`, JOIN, GROUP BY two columns, SUM | `ReportRepository::findUpcomingDepartures()` | Admin → Dashboard (`GET /api/admin/stats`) |
+| Q8 | Bookings, travellers and revenue per month | `date_trunc`, GROUP BY, COUNT/SUM/AVG with FILTER, BETWEEN | `ReportRepository::findMonthlyRevenue()` | Admin → Reports (`admin.html` ← `GET /api/admin/reports`) |
 | Q9 | Top adventures by revenue | 3 tables, COUNT, SUM, subquery | `ReportRepository::findTopAdventures()` | Admin → Reports |
 | Q10 | Every activity: trips, bookings, revenue, % cancelled | LEFT JOIN of 3 tables, COUNT DISTINCT, NULLIF, correlated subquery | `ReportRepository::findCategoryPerformance()` | Admin → Reports |
 | Q11 | Customers who spent more than an average customer | GROUP BY, **HAVING** with a nested subquery | `ReportRepository::findTopCustomers()` | Admin → Reports |
 | Q12 | Adventures nobody booked in the period | LEFT JOIN + `WHERE b.id IS NULL` | `ReportRepository::findAdventuresWithoutBookings()` | Admin → Reports |
 | Q13 | Every region, also the empty ones | LEFT JOIN of 3 tables, COUNT DISTINCT, MIN | `ReportRepository::findRegionSummary()` | Admin → Reports |
-| Q14 | Similar adventures | ORDER BY a boolean expression, LEFT JOIN, AVG | `AdventureRepository::findSimilar()` | Details page, "You might also like" |
+| Q14 | Similar adventures | ORDER BY a boolean expression, LEFT JOIN, AVG | `AdventureRepository::findSimilar()` | Details page, "You might also like" (`GET /api/adventures/{id}/similar`) |
 
 ## 3. Explanations of the tricky parts
 

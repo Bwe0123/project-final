@@ -1,0 +1,16 @@
+# Rules for an Apache server (XAMPP, MAMP, a shared hosting, the Docker image).
+# The PHP built-in server uses router.php for the same rules.
+# The backend only has the /api/... address; the website is the separate "frontend" project.
+
+Options -Indexes
+DirectoryIndex index.php
+
+RewriteEngine On
+
+# private folders and files are never served
+RewriteRule ^(app|database|tests)(/|$) - [R=404,L]
+RewriteRule ^(config\.local\.php|config\.example\.php|router\.php|Dockerfile)$ - [R=404,L]
+RewriteRule (^|/)\. - [R=404,L]
+
+# every /api/... request goes to the API front controller
+RewriteRule ^api(/.*)?$ api/index.php [L,QSA]
