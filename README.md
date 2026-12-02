@@ -77,6 +77,7 @@ php backend/tests/run-tests.php   # 25 автоматических провер
 
 | Файл | О чём |
 |---|---|
+| [docs/REQUIREMENTS_CODE_RU.md](docs/REQUIREMENTS_CODE_RU.md) | каждый пункт требований: файл, код и где он используется (для защиты) |
 | [docs/FEATURES_RU.md](docs/FEATURES_RU.md) | что умеет проект: фронтенд и бэкенд |
 | [docs/DEPLOY_GUIDE_RU.md](docs/DEPLOY_GUIDE_RU.md) | пошаговый деплой: Render + Vercel |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | все способы запуска: локально, Docker, интернет |
